@@ -47,7 +47,7 @@ class EmailService {
           const msg = {
                to: email,
                from: this.from,
-               subject: 'Your DesignKarle verification code',
+               subject: 'Your verification code',
                html: getOtpTemplate(otp, ttlMinutes),
           };
 
@@ -58,7 +58,7 @@ class EmailService {
           const msg = {
                to: email,
                from: this.from,
-               subject: 'Welcome to DesignKarle - Email Verified',
+               subject: 'Welcome - Email Verified',
                html: getWelcomeTemplate(firstName),
           };
 
@@ -100,3 +100,4 @@ class EmailService {
 }
 
 module.exports = new EmailService();
+

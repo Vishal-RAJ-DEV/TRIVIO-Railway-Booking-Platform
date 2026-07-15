@@ -1,4 +1,4 @@
-# 🚆 IRCTC Backend - Microservices Architecture
+# Railway Booking Platform - Microservices Architecture
 
 > A production-grade microservices-based railway booking system backend, built for learning and demonstrating enterprise architecture patterns.
 
@@ -25,7 +25,7 @@
 
 ## 🎯 Overview
 
-This project demonstrates a complete microservices architecture for a railway booking system (IRCTC clone), covering:
+This project demonstrates a complete microservices architecture for a railway booking system, covering:
 
 - **Microservices Design Patterns** — Database-per-service, API Gateway, Saga
 - **Inter-Service Communication** — REST (sync) and Kafka (async/event-driven)
@@ -115,9 +115,9 @@ A single quick-glance table of every port the project uses.
 
 | Component | Port(s) | Access |
 |---|---|---|
-| PostgreSQL 15 | 5432 | `admin` / `irctcpass` |
+| PostgreSQL 15 | 5432 | `admin` / `railpass` |
 | pgAdmin | 8081 | http://localhost:8081 — `admin@admin.com` / `admin` |
-| Redis Stack | 6379 (Redis), 8001 (RedisInsight) | password `irctcpass` — RedisInsight at http://localhost:8001 |
+| Redis Stack | 6379 (Redis), 8001 (RedisInsight) | password `railpass` — RedisInsight at http://localhost:8001 |
 | Zookeeper | 2181 | — |
 | Kafka | 9092 (internal), 9093 (host) | host clients connect to `localhost:9093` |
 | Kafka UI | 8080 | http://localhost:8080 |
@@ -187,8 +187,8 @@ docker compose version
 
 #### 1. Clone the repository
 ```bash
-git clone https://github.com/YOUR_USERNAME/irctc-backend.git
-cd irctc-backend
+git clone <your-repository-url>
+cd <project-directory>
 ```
 
 #### 2. Start the infrastructure stack
@@ -552,7 +552,7 @@ PORT=4000
 NODE_ENV=development
 
 ALLOWED_ORIGINS=http://localhost:3000
-REDIS_URL=redis://:irctcpass@localhost:6379
+REDIS_URL=redis://:railpass@localhost:6379
 
 JWT_ACCESS_SECRET=your_access_secret
 JWT_REFRESH_SECRET=your_refresh_secret
@@ -581,8 +581,8 @@ PORT=4001
 NODE_ENV=development
 LOG_LEVEL=info
 
-DATABASE_URL=postgres://admin:irctcpass@localhost:5432/user_service_database
-REDIS_URL=redis://:irctcpass@localhost:6379
+DATABASE_URL=postgres://admin:railpass@localhost:5432/user_service_database
+REDIS_URL=redis://:railpass@localhost:6379
 KAFKA_BROKER=localhost:9093
 
 ALLOWED_ORIGINS=http://localhost:4000,http://localhost:4001,http://localhost:4005
@@ -623,7 +623,7 @@ PORT=4003
 NODE_ENV=development
 LOG_LEVEL=info
 
-DATABASE_URL=postgres://admin:irctcpass@localhost:5432/admin_service_database
+DATABASE_URL=postgres://admin:railpass@localhost:5432/admin_service_database
 ALLOWED_ORIGINS=http://localhost:3000,http://localhost:4000,http://localhost:4001,http://localhost:4003,http://localhost:4005
 
 KAFKA_BROKER=localhost:9093
@@ -653,8 +653,8 @@ PORT=4005
 NODE_ENV=development
 LOG_LEVEL=info
 
-DATABASE_URL=postgres://admin:irctcpass@localhost:5432/booking_service_database
-REDIS_URL=redis://:irctcpass@localhost:6379
+DATABASE_URL=postgres://admin:railpass@localhost:5432/booking_service_database
+REDIS_URL=redis://:railpass@localhost:6379
 ALLOWED_ORIGINS=http://localhost:3000,http://localhost:4000
 
 KAFKA_BROKER=localhost:9093
@@ -677,7 +677,7 @@ PORT=4006
 NODE_ENV=development
 LOG_LEVEL=info
 
-DATABASE_URL=postgres://admin:irctcpass@localhost:5432/payment_service_database
+DATABASE_URL=postgres://admin:railpass@localhost:5432/payment_service_database
 ALLOWED_ORIGINS=http://localhost:3000,http://localhost:4000
 
 KAFKA_BROKER=localhost:9093
@@ -697,7 +697,7 @@ PORT=4007
 NODE_ENV=development
 LOG_LEVEL=info
 
-DATABASE_URL=postgres://admin:irctcpass@localhost:5432/inventory_service_database
+DATABASE_URL=postgres://admin:railpass@localhost:5432/inventory_service_database
 ALLOWED_ORIGINS=http://localhost:3000,http://localhost:4000
 
 KAFKA_BROKER=localhost:9093
@@ -725,7 +725,7 @@ VITE_API_BASE_URL=/api
 ## 📁 Project Structure
 
 ```
-irctc-backend/
+project-root/
 ├── api-gateway/           # Port 4000 — entry point, JWT, rate-limit, circuit breaker
 ├── user-service/          # Port 4001 — auth, OTP, JWT, profile (Postgres + Redis)
 ├── search-service/        # Port 4002 — Elasticsearch-backed train/station search
@@ -763,3 +763,8 @@ Each backend service follows the same internal layout:
 ├── .env.example
 └── package.json
 ```
+
+
+
+
+
