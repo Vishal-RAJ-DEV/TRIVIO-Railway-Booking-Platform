@@ -1,44 +1,52 @@
-let scriptLoaded = false;
+let scriptPromise;
 
 export function loadRazorpayScript() {
-  if (scriptLoaded && window.Razorpay) return Promise.resolve();
+  if (window.Razorpay) return Promise.resolve(true);
+  if (scriptPromise) return scriptPromise;
 
-  return new Promise((resolve, reject) => {
-    if (document.querySelector('script[src*="razorpay"]')) {
-      scriptLoaded = true;
-      resolve();
+  scriptPromise = new Promise((resolve, reject) => {
+    const existing = document.querySelector('script[data-razorpay-sdk]');
+    if (existing) {
+      existing.addEventListener('load', () => resolve(true), { once: true });
+      existing.addEventListener('error', () => reject(new Error('Failed to load Razorpay SDK')), { once: true });
       return;
     }
+
     const script = document.createElement('script');
     script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    script.onload = () => {
-      scriptLoaded = true;
-      resolve();
+    script.async = true;
+    script.dataset.razorpaySdk = 'true';
+    script.onload = () => resolve(true);
+    script.onerror = () => {
+      scriptPromise = null;
+      reject(new Error('Failed to load Razorpay SDK'));
     };
-    script.onerror = () => reject(new Error('Failed to load Razorpay SDK'));
     document.body.appendChild(script);
   });
+
+  return scriptPromise;
 }
 
 export function openRazorpayCheckout({ keyId, orderId, amount, currency, bookingDescription, user, onSuccess, onDismiss, onFailure }) {
+  if (!window.Razorpay) throw new Error('Razorpay SDK is not loaded');
   const options = {
     key: keyId,
     amount,
     currency: currency || 'INR',
     order_id: orderId,
-    name: 'RailBook Booking',
+    name: 'TRIVIO',
     description: bookingDescription || 'Train Ticket Booking',
     prefill: {
-      name: user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() : '',
+      name: user ? (user.firstName || '') + ' ' + (user.lastName || '') : '',
       email: user?.email || '',
     },
-    theme: { color: '#1a237e' },
+    theme: { color: '#F4512C' },
     handler: (response) => onSuccess(response),
     modal: { ondismiss: onDismiss },
   };
 
-  const rzp = new window.Razorpay(options);
-  rzp.on('payment.failed', onFailure);
-  rzp.open();
-  return rzp;
+  const razorpay = new window.Razorpay(options);
+  razorpay.on('payment.failed', onFailure);
+  razorpay.open();
+  return razorpay;
 }

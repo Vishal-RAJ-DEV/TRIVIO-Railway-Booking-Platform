@@ -5,66 +5,123 @@ import BookingCard from '../components/bookings/BookingCard';
 import { useAuthStore } from '../store/auth.store';
 import { bookingApi } from '../api/booking.api';
 
+const FEATURES = [
+  { mark: '⌕', title: 'Search & compare', description: 'Find routes and compare available trains in one place.' },
+  { mark: '▦', title: 'Choose your seat', description: 'Explore seat availability before you continue.' },
+  { mark: '✓', title: 'Secure checkout', description: 'Complete your reservation with a verified payment flow.' },
+  { mark: '↗', title: 'Stay in control', description: 'Follow your booking status from your account.' },
+];
+
+const JOURNEY_IDEAS = [
+  { from: 'Delhi', to: 'Mumbai', note: 'North to the western coast' },
+  { from: 'Jaipur', to: 'Agra', note: 'A heritage-filled getaway' },
+  { from: 'Chennai', to: 'Bengaluru', note: 'A quick southern connection' },
+];
+
 export default function HomePage() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const [recentBookings, setRecentBookings] = useState([]);
 
   useEffect(() => {
+    let active = true;
     if (isAuthenticated) {
       bookingApi.list(null, 1, 3).then((res) => {
         const data = res.data || res;
-        setRecentBookings(data.bookings || []);
-      }).catch(() => {});
+        if (active) setRecentBookings(data.bookings || []);
+      }).catch(() => {
+        if (active) setRecentBookings([]);
+      });
+    } else {
+      setRecentBookings([]);
     }
+    return () => { active = false; };
   }, [isAuthenticated]);
 
   return (
-    <div>
-      {/* Hero Section */}
-      <div className="bg-gradient-to-br from-primary-900 via-primary-800 to-primary-700 text-white py-16 px-4">
-        <div className="max-w-7xl mx-auto">
-          <h1 className="text-4xl md:text-5xl font-bold mb-3">Book Train Tickets</h1>
-          <p className="text-primary-200 text-lg mb-8">Search, compare and book — the smarter way to travel by rail</p>
+    <div className="page-shell">
+      <section className="home-hero">
+        <div className="page-container">
+          <div className="hero-grid">
+            <div className="hero-copy">
+              <span className="eyebrow">Travel · Explore · Belong</span>
+              <h1>Same tracks,<span>new stories.</span></h1>
+              <p>Find your next train journey across India. Compare available services, choose your seats and book with confidence.</p>
+              <div className="hero-pills">
+                <span className="hero-pill">Easy train discovery</span>
+                <span className="hero-pill">Live seat availability</span>
+                <span className="hero-pill">Secure payments</span>
+              </div>
+            </div>
+            <div className="hero-art" aria-hidden="true">
+              <span className="hero-sun" />
+              <span className="hero-cloud hero-cloud-one" />
+              <span className="hero-cloud hero-cloud-two" />
+              <span className="hero-mountain hero-mountain-back" />
+              <span className="hero-mountain hero-mountain-front" />
+              <span className="hero-rail" />
+              <div className="hero-train">
+                <span className="hero-train-nose" />
+                <span className="hero-train-window" />
+                <span className="hero-train-window" />
+                <span className="hero-train-window" />
+              </div>
+            </div>
+          </div>
 
-          <div className="bg-white rounded-xl p-6 shadow-xl">
+          <div className="hero-search-panel">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="eyebrow">Where will the tracks take you?</span>
+                <h2 className="mt-1 text-lg font-extrabold text-primary-900">Plan your journey</h2>
+              </div>
+              <span className="text-xs font-semibold text-gray-400">Search available trains</span>
+            </div>
             <SearchForm />
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Features */}
-      <div className="max-w-7xl mx-auto px-4 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
-          <div className="card text-center">
-            <div className="text-3xl mb-3">🔍</div>
-            <h3 className="font-semibold mb-1">Smart Search</h3>
-            <p className="text-sm text-gray-500">Find trains with fuzzy station name matching</p>
-          </div>
-          <div className="card text-center">
-            <div className="text-3xl mb-3">💺</div>
-            <h3 className="font-semibold mb-1">Live Availability</h3>
-            <p className="text-sm text-gray-500">Real-time seat availability and selection</p>
-          </div>
-          <div className="card text-center">
-            <div className="text-3xl mb-3">🔒</div>
-            <h3 className="font-semibold mb-1">Secure Payment</h3>
-            <p className="text-sm text-gray-500">Powered by Razorpay with instant confirmation</p>
-          </div>
+      <section className="page-container py-12 md:py-16">
+        <div className="mb-6">
+          <span className="eyebrow">The TRIVIO experience</span>
+          <h2 className="section-heading mt-2">A smoother way to travel by rail.</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500">Everything you need to go from finding a train to keeping track of your booking.</p>
         </div>
+        <div className="feature-grid">
+          {FEATURES.map((feature) => (
+            <article className="feature-card" key={feature.title}>
+              <div className="feature-icon" aria-hidden="true">{feature.mark}</div>
+              <h3>{feature.title}</h3>
+              <p>{feature.description}</p>
+            </article>
+          ))}
+        </div>
+      </section>
 
-        {/* Recent Bookings */}
-        {isAuthenticated && recentBookings.length > 0 && (
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold">Recent Bookings</h2>
-              <Link to="/bookings" className="text-sm text-primary-700 hover:underline">View all</Link>
-            </div>
-            <div className="space-y-3">
-              {recentBookings.map((b) => <BookingCard key={b.id} booking={b} />)}
-            </div>
+      <section className="page-container pb-12 md:pb-16">
+        <div className="mb-6 flex items-end justify-between gap-4">
+          <div><span className="eyebrow">A little inspiration</span><h2 className="section-heading mt-2">Where to next?</h2></div>
+          <Link to="/search" className="text-sm font-extrabold text-accent-600 hover:text-accent-700">Explore trains →</Link>
+        </div>
+        <div className="route-inspiration">
+          {JOURNEY_IDEAS.map((journey) => (
+            <Link to="/search" className="route-inspiration-card" key={journey.from + journey.to}>
+              <div><strong>{journey.from} <span className="px-1 text-accent-500">→</span> {journey.to}</strong><p className="mt-1 text-xs text-gray-500">{journey.note}</p></div>
+              <span className="route-arrow" aria-hidden="true">→</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {isAuthenticated && recentBookings.length > 0 && (
+        <section className="page-container pb-16">
+          <div className="mb-5 flex items-center justify-between gap-3">
+            <div><span className="eyebrow">Your journeys</span><h2 className="section-heading mt-2">Recent bookings</h2></div>
+            <Link to="/bookings" className="text-sm font-extrabold text-accent-600 hover:text-accent-700">View all →</Link>
           </div>
-        )}
-      </div>
+          <div className="space-y-3">{recentBookings.map((booking) => <BookingCard key={booking.id} booking={booking} />)}</div>
+        </section>
+      )}
     </div>
   );
 }

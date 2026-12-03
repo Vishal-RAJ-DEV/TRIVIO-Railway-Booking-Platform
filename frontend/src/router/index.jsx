@@ -1,6 +1,7 @@
 import { Routes, Route } from 'react-router-dom';
 import AppLayout from '../components/layout/AppLayout';
 import ProtectedRoute from './ProtectedRoute';
+import AdminRoute from './AdminRoute';
 import HomePage from '../pages/HomePage';
 import LoginPage from '../pages/LoginPage';
 import SearchPage from '../pages/SearchPage';
@@ -24,7 +25,9 @@ export default function AppRouter() {
           <Route path="/booking" element={<BookingPage />} />
           <Route path="/bookings" element={<MyBookingsPage />} />
           <Route path="/bookings/:bookingId" element={<BookingDetailPage />} />
-          <Route path="/admin" element={<AdminPage />} />
+          <Route element={<AdminRoute />}>
+            <Route path="/admin" element={<AdminPage />} />
+          </Route>
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

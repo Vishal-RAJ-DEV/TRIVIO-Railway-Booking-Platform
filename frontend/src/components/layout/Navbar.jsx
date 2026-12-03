@@ -1,57 +1,92 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store';
+import { adminApi } from '../../api/admin.api';
+
+function BrandMark() {
+  return (
+    <span className="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="none">
+        <path d="M5 25L15 8M12 27L20 10M19 27L25 17" stroke="#FF8A54" strokeWidth="3" strokeLinecap="round" />
+        <path d="M7 25H25M10 20H22M13 15H19" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M15 6L19 3L22 6" stroke="#FFB938" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </span>
+  );
+}
 
 export default function Navbar() {
-  const { user, isAuthenticated, logout } = useAuthStore();
+  const user = useAuthStore((s) => s.user);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const signOut = useAuthStore((s) => s.signOut);
   const navigate = useNavigate();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [canAccessAdmin, setCanAccessAdmin] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
+  useEffect(() => {
+    let active = true;
+    if (!isAuthenticated) {
+      setCanAccessAdmin(false);
+      return () => { active = false; };
+    }
+    adminApi.checkAccess()
+      .then(() => { if (active) setCanAccessAdmin(true); })
+      .catch(() => { if (active) setCanAccessAdmin(false); });
+    return () => { active = false; };
+  }, [isAuthenticated]);
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await signOut();
+      navigate('/login', { replace: true });
+    } finally {
+      setLoggingOut(false);
+      setMenuOpen(false);
+    }
   };
 
+  const linkClass = ({ isActive }) => 'nav-link' + (isActive ? ' nav-link-active' : '');
+
   return (
-    <nav className="bg-primary-900 text-white shadow-lg sticky top-0 z-40">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="flex items-center justify-between h-16">
-          <Link to="/" className="flex items-center gap-2 font-bold text-xl tracking-wide">
-            <span className="bg-white text-primary-900 rounded px-1.5 py-0.5 text-sm font-black">RB</span>
-            <span>RailBook</span>
-          </Link>
+    <header className="trivio-nav">
+      <div className="page-container flex h-[76px] items-center justify-between gap-4">
+        <Link to="/" className="brand-lockup" onClick={() => setMenuOpen(false)} aria-label="TRIVIO home">
+          <BrandMark />
+          <span>
+            <span className="brand-name">TRIVIO</span>
+            <span className="brand-tagline">JOURNEYS ACROSS INDIA</span>
+          </span>
+        </Link>
 
-          <div className="flex items-center gap-1 sm:gap-2">
-            <Link to="/search" className="px-3 py-2 rounded-lg text-sm font-medium hover:bg-primary-800 transition-colors">
-              Search
-            </Link>
+        <button
+          type="button"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-cream-300 text-primary-900 md:hidden"
+          aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          {menuOpen ? '×' : '☰'}
+        </button>
 
-            {isAuthenticated ? (
-              <>
-                <Link to="/bookings" className="px-3 py-2 rounded-lg text-sm font-medium hover:bg-primary-800 transition-colors">
-                  My Bookings
-                </Link>
-                <Link to="/admin" className="px-3 py-2 rounded-lg text-sm font-medium hover:bg-primary-800 transition-colors">
-                  Admin
-                </Link>
-                <div className="flex items-center gap-2 ml-2 pl-2 border-l border-primary-700">
-                  <span className="text-sm hidden sm:inline text-primary-200">
-                    {user?.firstName}
-                  </span>
-                  <button
-                    onClick={handleLogout}
-                    className="px-3 py-1.5 rounded-lg text-sm font-medium bg-primary-800 hover:bg-primary-700 transition-colors"
-                  >
-                    Logout
-                  </button>
-                </div>
-              </>
-            ) : (
-              <Link to="/login" className="px-3 py-1.5 rounded-lg text-sm font-medium bg-accent-700 hover:bg-accent-600 transition-colors">
-                Login
-              </Link>
-            )}
-          </div>
-        </div>
+        <nav className={menuOpen ? 'absolute left-0 right-0 top-[75px] z-50 flex flex-col gap-2 border-b border-cream-200 bg-white p-4 shadow-soft md:static md:flex md:flex-row md:items-center md:border-0 md:bg-transparent md:p-0 md:shadow-none' : 'hidden md:flex md:flex-row md:items-center md:gap-2'}>
+          <NavLink to="/" end className={linkClass} onClick={() => setMenuOpen(false)}>Home</NavLink>
+          <NavLink to="/search" className={linkClass} onClick={() => setMenuOpen(false)}>Trains</NavLink>
+          {isAuthenticated && <NavLink to="/bookings" className={linkClass} onClick={() => setMenuOpen(false)}>My Bookings</NavLink>}
+          {canAccessAdmin && <NavLink to="/admin" className={linkClass} onClick={() => setMenuOpen(false)}>Admin</NavLink>}
+          {isAuthenticated ? (
+            <div className="flex items-center gap-3 border-t border-cream-200 pt-3 md:border-0 md:pt-0">
+              <span className="hidden max-w-[140px] truncate text-sm font-bold text-primary-700 lg:inline">{user?.firstName || user?.email}</span>
+              <button type="button" onClick={handleLogout} disabled={loggingOut} className="nav-cta disabled:opacity-60">
+                {loggingOut ? 'Signing out…' : 'Sign out'}
+              </button>
+            </div>
+          ) : (
+            <Link to="/login" className="nav-cta" onClick={() => setMenuOpen(false)}>Sign in</Link>
+          )}
+        </nav>
       </div>
-    </nav>
+    </header>
   );
 }

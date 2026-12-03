@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { authApi } from '../api/auth.api';
 
-export const useAuthStore = create((set, get) => ({
+export const useAuthStore = create((set) => ({
   user: null,
   isAuthenticated: false,
   isLoading: true,
@@ -10,9 +10,9 @@ export const useAuthStore = create((set, get) => ({
 
   fetchProfile: async () => {
     try {
-      const res = await authApi.getProfile();
-      const user = res.data?.user || res.data;
-      set({ user, isAuthenticated: true, isLoading: false });
+      const response = await authApi.getProfile();
+      const user = response.data?.user || response.data;
+      set({ user, isAuthenticated: !!user, isLoading: false });
       return user;
     } catch {
       set({ user: null, isAuthenticated: false, isLoading: false });
@@ -20,12 +20,19 @@ export const useAuthStore = create((set, get) => ({
     }
   },
 
-  logout: () => {
-    set({ user: null, isAuthenticated: false, isLoading: false });
+  logout: () => set({ user: null, isAuthenticated: false, isLoading: false }),
+
+  signOut: async () => {
+    try {
+      await authApi.logout();
+    } catch {
+      // Local sign-out still completes if the network is unavailable.
+    } finally {
+      set({ user: null, isAuthenticated: false, isLoading: false });
+    }
   },
 }));
 
-// Listen for forced logout from API interceptor
 if (typeof window !== 'undefined') {
   window.addEventListener('auth:logout', () => {
     useAuthStore.getState().logout();

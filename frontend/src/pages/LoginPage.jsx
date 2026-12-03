@@ -1,158 +1,172 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../store/auth.store';
 import { authApi } from '../api/auth.api';
 import { useToast } from '../components/ui/Toast';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
+import GoogleSignInButton from '../components/auth/GoogleSignInButton';
 
 export default function LoginPage() {
-  const [tab, setTab] = useState('login'); // login | register | otp
+  const [tab, setTab] = useState('login');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const setUser = useAuthStore((s) => s.setUser);
   const showToast = useToast();
-
-  // Login form
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-
-  // Register form
   const [regData, setRegData] = useState({ firstName: '', lastName: '', email: '', password: '', confirmPassword: '' });
-
-  // OTP form
   const [otp, setOtp] = useState('');
 
-  const redirect = searchParams.get('redirect') || '/';
+  const requestedRedirect = searchParams.get('redirect') || '/';
+  const redirect = requestedRedirect.startsWith('/') && !requestedRedirect.startsWith('//') ? requestedRedirect : '/';
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
+  const completeLogin = useCallback((user, message) => {
+    setUser(user);
+    showToast(message, 'success');
+    navigate(redirect, { replace: true });
+  }, [setUser, showToast, navigate, redirect]);
+
+  const handleLogin = async (event) => {
+    event.preventDefault();
     setError('');
     setLoading(true);
     try {
-      const res = await authApi.login(email, password);
-      const user = res.loggedInUser || res.data?.user || res.data;
-      setUser(user);
-      showToast('Login successful!', 'success');
-      navigate(redirect, { replace: true });
+      const response = await authApi.login(email.trim(), password);
+      const user = response.loggedInUser || response.data?.user || response.data;
+      if (!user?.id) throw new Error('Login succeeded but the user profile was not returned.');
+      completeLogin(user, 'Welcome back to TRIVIO!');
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Unable to sign in. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleRegister = async (e) => {
-    e.preventDefault();
+  const handleGoogleCredential = useCallback(async (idToken) => {
+    setError('');
+    setLoading(true);
+    try {
+      const response = await authApi.googleAuth(idToken);
+      const user = response.loggedInUser || response.data?.user || response.data;
+      if (!user?.id) throw new Error('Google sign-in succeeded but the user profile was not returned.');
+      completeLogin(user, 'Signed in with Google. Your journey starts here!');
+    } catch (err) {
+      setError(err.message || 'Google sign-in failed. Please try email sign-in.');
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  }, [completeLogin]);
+
+  const handleGoogleError = useCallback((err) => {
+    setError(err.message || 'Google sign-in is unavailable. Please try email sign-in.');
+  }, []);
+
+  const handleRegister = async (event) => {
+    event.preventDefault();
     setError('');
     if (regData.password !== regData.confirmPassword) {
-      setError('Passwords do not match');
+      setError('Passwords do not match.');
       return;
     }
     setLoading(true);
     try {
-      await authApi.sendOtp(regData);
-      showToast('OTP sent to your email!', 'success');
+      await authApi.sendOtp({ ...regData, email: regData.email.trim() });
+      showToast('Verification code sent to your email.', 'success');
       setTab('otp');
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Unable to start registration.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleVerifyOtp = async (e) => {
-    e.preventDefault();
+  const handleVerifyOtp = async (event) => {
+    event.preventDefault();
     setError('');
     setLoading(true);
     try {
-      await authApi.verifyOtp(otp);
-      showToast('Email verified! Please log in.', 'success');
+      await authApi.verifyOtp(otp.trim());
+      showToast('Your email is verified. Sign in to continue.', 'success');
       setEmail(regData.email);
+      setPassword('');
+      setOtp('');
       setTab('login');
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'OTP verification failed.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-primary-900">Welcome to RailBook</h1>
-          <p className="text-gray-500 mt-2">Book train tickets seamlessly</p>
-        </div>
+    <div className="page-shell">
+      <div className="login-shell">
+        <section className="login-story">
+          <div className="login-story-content">
+            <span className="eyebrow">TRIVIO · Journeys across India</span>
+            <h1>Every journey begins with a first step.</h1>
+            <p>Find your route, choose your seat and make room for the stories waiting at your next stop.</p>
+          </div>
+          <div className="login-story-foot">TRAVEL · EXPLORE · BELONG</div>
+        </section>
 
-        <div className="card">
-          {/* Tabs */}
+        <section className="login-card">
+          <div className="mb-6">
+            <span className="eyebrow">{tab === 'register' ? 'Start your journey' : tab === 'otp' ? 'One last step' : 'Welcome aboard'}</span>
+            <h2>{tab === 'login' ? 'Welcome back' : tab === 'register' ? 'Create your account' : 'Verify your email'}</h2>
+            <p className="mt-2 text-sm text-gray-500">
+              {tab === 'login' ? 'Sign in to continue your journey.' : tab === 'register' ? 'Join TRIVIO and plan your next trip.' : 'Enter the verification code sent to ' + regData.email + '.'}
+            </p>
+          </div>
+
           {tab !== 'otp' && (
-            <div className="flex mb-6 border-b">
-              <button
-                onClick={() => { setTab('login'); setError(''); }}
-                className={`flex-1 pb-3 text-sm font-semibold border-b-2 transition-colors ${
-                  tab === 'login' ? 'border-primary-900 text-primary-900' : 'border-transparent text-gray-400 hover:text-gray-600'
-                }`}
-              >
-                Login
-              </button>
-              <button
-                onClick={() => { setTab('register'); setError(''); }}
-                className={`flex-1 pb-3 text-sm font-semibold border-b-2 transition-colors ${
-                  tab === 'register' ? 'border-primary-900 text-primary-900' : 'border-transparent text-gray-400 hover:text-gray-600'
-                }`}
-              >
-                Register
-              </button>
+            <div className="mb-6 flex rounded-xl bg-cream-100 p-1">
+              <button type="button" onClick={() => { setTab('login'); setError(''); }} className={'flex-1 rounded-lg py-2.5 text-sm font-extrabold transition ' + (tab === 'login' ? 'bg-white text-primary-900 shadow-sm' : 'text-gray-500')}>Sign in</button>
+              <button type="button" onClick={() => { setTab('register'); setError(''); }} className={'flex-1 rounded-lg py-2.5 text-sm font-extrabold transition ' + (tab === 'register' ? 'bg-white text-primary-900 shadow-sm' : 'text-gray-500')}>Create account</button>
             </div>
           )}
 
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-3 mb-4">
-              {error}
-            </div>
-          )}
+          {error && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
-          {/* Login Form */}
           {tab === 'login' && (
-            <form onSubmit={handleLogin} className="space-y-4">
-              <Input label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter your email" required />
-              <Input label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your password" required />
-              <Button type="submit" loading={loading} className="w-full">Sign In</Button>
-            </form>
+            <>
+              <div className="mb-5">
+                <GoogleSignInButton onCredential={handleGoogleCredential} onError={handleGoogleError} disabled={loading} />
+              </div>
+              <div className="google-divider mb-5">or sign in with email</div>
+              <form onSubmit={handleLogin} className="space-y-4">
+                <Input label="Email address" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required />
+                <Input label="Password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required />
+                <Button type="submit" loading={loading} className="w-full py-3">Sign in to TRIVIO <span aria-hidden="true">→</span></Button>
+              </form>
+            </>
           )}
 
-          {/* Register Form */}
           {tab === 'register' && (
             <form onSubmit={handleRegister} className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
-                <Input label="First Name" value={regData.firstName} onChange={(e) => setRegData({ ...regData, firstName: e.target.value })} required />
-                <Input label="Last Name" value={regData.lastName} onChange={(e) => setRegData({ ...regData, lastName: e.target.value })} required />
+                <Input label="First name" autoComplete="given-name" value={regData.firstName} onChange={(event) => setRegData({ ...regData, firstName: event.target.value })} required />
+                <Input label="Last name" autoComplete="family-name" value={regData.lastName} onChange={(event) => setRegData({ ...regData, lastName: event.target.value })} required />
               </div>
-              <Input label="Email" type="email" value={regData.email} onChange={(e) => setRegData({ ...regData, email: e.target.value })} required />
-              <Input label="Password" type="password" value={regData.password} onChange={(e) => setRegData({ ...regData, password: e.target.value })} required />
-              <Input label="Confirm Password" type="password" value={regData.confirmPassword} onChange={(e) => setRegData({ ...regData, confirmPassword: e.target.value })} required />
-              <Button type="submit" loading={loading} className="w-full">Create Account</Button>
+              <Input label="Email address" type="email" autoComplete="email" value={regData.email} onChange={(event) => setRegData({ ...regData, email: event.target.value })} required />
+              <Input label="Password" type="password" autoComplete="new-password" value={regData.password} onChange={(event) => setRegData({ ...regData, password: event.target.value })} required />
+              <Input label="Confirm password" type="password" autoComplete="new-password" value={regData.confirmPassword} onChange={(event) => setRegData({ ...regData, confirmPassword: event.target.value })} required />
+              <Button type="submit" loading={loading} className="w-full py-3">Send verification code</Button>
             </form>
           )}
 
-          {/* OTP Form */}
           {tab === 'otp' && (
             <form onSubmit={handleVerifyOtp} className="space-y-4">
-              <p className="text-sm text-gray-600 mb-2">
-                We've sent a verification code to <strong>{regData.email}</strong>
-              </p>
-              <Input label="OTP Code" value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="Enter 6-digit OTP" maxLength={6} required />
-              <Button type="submit" loading={loading} className="w-full">Verify OTP</Button>
-              <button type="button" onClick={() => setTab('register')} className="text-sm text-primary-700 hover:underline w-full text-center">
-                Back to register
-              </button>
+              <Input label="6-digit verification code" inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" maxLength={6} required />
+              <Button type="submit" loading={loading} className="w-full py-3">Verify email</Button>
+              <button type="button" onClick={() => { setTab('register'); setError(''); }} className="w-full py-2 text-sm font-bold text-accent-600 hover:text-accent-700">Back to registration</button>
             </form>
           )}
-        </div>
+        </section>
       </div>
     </div>
   );

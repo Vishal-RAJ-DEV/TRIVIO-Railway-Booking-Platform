@@ -1,5 +1,6 @@
 const express = require('express');
 const { requireAuth } = require('../middlewares/auth.middleware');
+const { requireAdmin } = require('../middlewares/admin.middleware');
 const { createProxy, getCircuitBreakerStatus } = require('../services/proxy');
 const { ipRateLimit, endpointRateLimit, combinedRateLimit } = require('../middlewares/rateLimiting.middleware')
 const { config } = require('../config');
@@ -49,6 +50,12 @@ router.post(
      userServiceProxy
 );
 
+router.post(
+     '/users/auth/logout',
+     endpointRateLimit(30, 900000),
+     userServiceProxy
+);
+
 // private routes
 router.get(
      '/users/user/profile',
@@ -73,54 +80,23 @@ router.delete(
 
 const adminServiceProxy = createProxy('adminService', config.SERVICES.ADMIN_SERVICE_URL);
 
-router.post(
-     '/admins/stations/station',
-     requireAuth,
-     combinedRateLimit(),
-     adminServiceProxy
-);
+// Admin endpoints require both a valid login and an explicit server-side allowlist entry.
+router.get('/admins/access', requireAuth, requireAdmin, (req, res) => {
+     res.status(200).json({ success: true, isAdmin: true });
+});
 
-router.post(
-     '/admins/trains/train',
-     requireAuth,
-     combinedRateLimit(),
-     adminServiceProxy
-);
+router.post('/admins/stations/station', requireAuth, requireAdmin, combinedRateLimit(), adminServiceProxy);
+router.get('/admins/stations/station', requireAuth, requireAdmin, combinedRateLimit(), adminServiceProxy);
 
-router.post(
-     '/admins/trains/route',
-     requireAuth,
-     combinedRateLimit(),
-     adminServiceProxy
-)
+router.post('/admins/trains/train', requireAuth, requireAdmin, combinedRateLimit(), adminServiceProxy);
+router.get('/admins/trains/train', requireAuth, requireAdmin, combinedRateLimit(), adminServiceProxy);
+router.get('/admins/trains/train/:trainId', requireAuth, requireAdmin, combinedRateLimit(), adminServiceProxy);
+router.post('/admins/trains/route', requireAuth, requireAdmin, combinedRateLimit(), adminServiceProxy);
 
-router.post(
-     '/admins/schedules/schedule',
-     requireAuth,
-     combinedRateLimit(),
-     adminServiceProxy
-)
+router.post('/admins/schedules/schedule', requireAuth, requireAdmin, combinedRateLimit(), adminServiceProxy);
+router.get('/admins/schedules/schedule', requireAuth, requireAdmin, combinedRateLimit(), adminServiceProxy);
+router.put('/admins/schedules/schedule/:scheduleId', requireAuth, requireAdmin, combinedRateLimit(), adminServiceProxy);
 
-router.get(
-     '/admins/stations/station',
-     requireAuth,
-     combinedRateLimit(),
-     adminServiceProxy
-)
-
-router.get(
-     '/admins/trains/train/:trainId',
-     requireAuth,
-     combinedRateLimit(),
-     adminServiceProxy
-);
-
-router.put(
-     '/admins/schedules/schedule/:scheduleId',
-     requireAuth,
-     combinedRateLimit(),
-     adminServiceProxy
-)
 // ===========================
 // SEARCH SERVICE ROUTES (public - no auth required)
 // ===========================

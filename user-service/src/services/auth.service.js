@@ -169,4 +169,16 @@ const verifyGoogleIdToken = async(idToken, deviceId) =>{
      return {accessToken, refreshToken, loggedInUser: safeUser};
      
 }
-module.exports = {sendOTP, verifyOTP, login, rotateRefreshToken, verifyGoogleIdToken}
+const revokeRefreshToken = async (refreshToken, deviceId) => {
+     const payload = verifyRefreshToken(refreshToken);
+     if (!payload?.id || !payload?.jti) return false;
+
+     const key = "refresh:" + payload.id + ":" + deviceId;
+     const storedJti = await redis.get(key);
+     if (storedJti !== payload.jti) return false;
+
+     await redis.del(key);
+     return true;
+};
+
+module.exports = {sendOTP, verifyOTP, login, rotateRefreshToken, revokeRefreshToken, verifyGoogleIdToken}
