@@ -9,14 +9,14 @@ export default function AdminPage() {
   const [tab, setTab] = useState('Stations');
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8">
-      <h1 className="text-2xl font-bold mb-6">Admin Panel</h1>
+    <div className="page-shell"><div className="page-container py-9 md:py-12">
+      <div className="mb-6"><span className="eyebrow">TRIVIO operations</span><h1 className="section-heading mt-2">Admin workspace</h1><p className="mt-2 text-sm text-gray-500">Manage stations, trains, routes and schedules.</p></div>
       <AdminTabs active={tab} onChange={setTab} />
 
       {tab === 'Stations' && <StationManager />}
       {tab === 'Trains' && <TrainManager />}
       {tab === 'Routes' && <RouteManager />}
       {tab === 'Schedules' && <ScheduleManager />}
-    </div>
+    </div></div>
   );
 }

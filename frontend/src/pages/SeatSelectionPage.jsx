@@ -97,7 +97,8 @@ export default function SeatSelectionPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 pb-24">
+    <div className="page-shell"><div className="page-container py-9 pb-28 md:py-12 md:pb-32">
+      <div className="mb-6"><span className="eyebrow">Your next step</span><h1 className="section-heading mt-2">Choose your seats</h1><p className="mt-2 text-sm text-gray-500">{selectedTrain?.trainName || "Your selected train"} · Review availability and select seats for this journey.</p></div>
       <AvailabilitySummary availability={availability} train={selectedTrain} />
 
       <div className="card">
@@ -111,6 +112,6 @@ export default function SeatSelectionPage() {
       </div>
 
       <SelectionSummary />
-    </div>
+    </div></div>
   );
 }

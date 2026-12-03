@@ -29,8 +29,8 @@ export default function BookingPage() {
   if (seats.length === 0) return null;
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8">
-      <h1 className="text-2xl font-bold mb-6">Complete Your Booking</h1>
+    <div className="page-shell"><div className="page-container max-w-4xl py-9 md:py-12">
+      <div className="mb-6"><span className="eyebrow">One more step</span><h1 className="section-heading mt-2">Complete your booking</h1><p className="mt-2 text-sm text-gray-500">Add passenger details and continue to secure payment.</p></div>
 
       <BookingSummary train={selectedTrain} seats={seats} totalPrice={totalPrice} />
 
@@ -46,6 +46,6 @@ export default function BookingPage() {
         seatIds={seatIds}
         disabled={!isValid}
       />
-    </div>
+    </div></div>
   );
 }

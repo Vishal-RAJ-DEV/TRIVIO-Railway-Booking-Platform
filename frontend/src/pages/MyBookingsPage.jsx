@@ -37,8 +37,8 @@ export default function MyBookingsPage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
-      <h1 className="text-2xl font-bold mb-6">My Bookings</h1>
+    <div className="page-shell"><div className="page-container py-9 md:py-12">
+      <div className="mb-6"><span className="eyebrow">Your travel history</span><h1 className="section-heading mt-2">My journeys</h1><p className="mt-2 text-sm text-gray-500">Review upcoming trips and revisit your previous bookings.</p></div>
 
       <BookingFilters active={statusFilter} onChange={(v) => setStatusFilter(v)} />
 
@@ -54,6 +54,6 @@ export default function MyBookingsPage() {
           <Pagination page={pagination.page} totalPages={pagination.totalPages} onPageChange={handlePageChange} />
         </>
       )}
-    </div>
+    </div></div>
   );
 }
