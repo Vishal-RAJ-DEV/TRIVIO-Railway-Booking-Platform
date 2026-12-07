@@ -116,10 +116,9 @@ export default function GoogleSignInButton({ onCredential, onError, disabled = f
         });
         setStatus('ready');
       })
-      .catch((error) => {
+      .catch(() => {
         if (!active) return;
         setStatus('error');
-        onErrorRef.current?.(error);
       });
 
     return () => {
