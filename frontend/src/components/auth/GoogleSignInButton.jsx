@@ -1,11 +1,64 @@
 import { useEffect, useRef, useState } from 'react';
 
+let googleIdentityScriptPromise;
+
+function loadGoogleIdentityScript() {
+  if (window.google?.accounts?.id) return Promise.resolve(window.google.accounts.id);
+  if (googleIdentityScriptPromise) return googleIdentityScriptPromise;
+
+  googleIdentityScriptPromise = new Promise((resolve, reject) => {
+    let script = document.querySelector('script[data-google-identity]');
+
+    const handleLoad = () => {
+      if (script) script.dataset.loaded = 'true';
+      if (window.google?.accounts?.id) {
+        resolve(window.google.accounts.id);
+      } else {
+        if (script?.parentNode) script.remove();
+        reject(new Error('Google sign-in loaded without its identity API.'));
+      }
+    };
+
+    const handleError = () => {
+      if (script?.parentNode) script.remove();
+      reject(new Error('Google sign-in could not be loaded. Check your network connection.'));
+    };
+
+    if (!script) {
+      script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      script.dataset.googleIdentity = 'true';
+      script.addEventListener('load', handleLoad, { once: true });
+      script.addEventListener('error', handleError, { once: true });
+      document.head.appendChild(script);
+      return;
+    }
+
+    if (script.dataset.loaded === 'true') {
+      handleLoad();
+      return;
+    }
+
+    script.addEventListener('load', handleLoad, { once: true });
+    script.addEventListener('error', handleError, { once: true });
+  }).catch((error) => {
+    googleIdentityScriptPromise = null;
+    throw error;
+  });
+
+  return googleIdentityScriptPromise;
+}
+
 export default function GoogleSignInButton({ onCredential, onError, disabled = false }) {
   const containerRef = useRef(null);
   const onCredentialRef = useRef(onCredential);
   const onErrorRef = useRef(onError);
+  const processingRef = useRef(false);
   const [status, setStatus] = useState('loading');
-  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+  const [attempt, setAttempt] = useState(0);
+  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
 
   useEffect(() => {
     onCredentialRef.current = onCredential;
@@ -18,90 +71,99 @@ export default function GoogleSignInButton({ onCredential, onError, disabled = f
       return undefined;
     }
 
-    let disposed = false;
-    let script = document.querySelector('script[data-google-identity]');
-    let loadHandler;
-    let errorHandler;
+    let active = true;
+    setStatus('loading');
 
-    const renderGoogleButton = () => {
-      if (disposed || !containerRef.current || !window.google?.accounts?.id) return;
-      window.google.accounts.id.initialize({
-        client_id: clientId,
-        callback: async (response) => {
-          if (disposed) return;
-          if (!response?.credential) {
-            onErrorRef.current?.(new Error('Google did not return an identity credential.'));
-            return;
-          }
-          setStatus('working');
-          try {
-            await onCredentialRef.current(response.credential);
-          } catch (error) {
-            onErrorRef.current?.(error);
-          } finally {
-            if (!disposed) setStatus('ready');
-          }
-        },
-        cancel_on_tap_outside: true,
+    loadGoogleIdentityScript()
+      .then((googleId) => {
+        if (!active || !containerRef.current) return;
+
+        googleId.initialize({
+          client_id: clientId,
+          callback: async (response) => {
+            if (!active || processingRef.current) return;
+            if (!response?.credential) {
+              onErrorRef.current?.(new Error('Google did not return an identity credential.'));
+              return;
+            }
+
+            processingRef.current = true;
+            setStatus('working');
+            try {
+              await onCredentialRef.current(response.credential);
+            } catch (error) {
+              onErrorRef.current?.(error);
+            } finally {
+              processingRef.current = false;
+              if (active) setStatus('ready');
+            }
+          },
+          context: 'signin',
+          ux_mode: 'popup',
+          cancel_on_tap_outside: true,
+        });
+
+        const width = Math.min(360, Math.max(200, Math.floor(containerRef.current.getBoundingClientRect().width)));
+        containerRef.current.replaceChildren();
+        googleId.renderButton(containerRef.current, {
+          type: 'standard',
+          theme: 'outline',
+          size: 'large',
+          text: 'continue_with',
+          shape: 'pill',
+          logo_alignment: 'left',
+          width,
+        });
+        setStatus('ready');
+      })
+      .catch((error) => {
+        if (!active) return;
+        setStatus('error');
+        onErrorRef.current?.(error);
       });
-      containerRef.current.replaceChildren();
-      window.google.accounts.id.renderButton(containerRef.current, {
-        type: 'standard',
-        theme: 'outline',
-        size: 'large',
-        text: 'continue_with',
-        shape: 'pill',
-        logo_alignment: 'left',
-        width: Math.min(containerRef.current.clientWidth || 340, 360),
-      });
-      setStatus('ready');
-    };
-
-    if (window.google?.accounts?.id) {
-      renderGoogleButton();
-    } else {
-      loadHandler = renderGoogleButton;
-      errorHandler = () => {
-        if (!disposed) {
-          setStatus('error');
-          onErrorRef.current?.(new Error('Google sign-in could not be loaded. Check your network connection.'));
-        }
-      };
-
-      if (!script) {
-        script = document.createElement('script');
-        script.src = 'https://accounts.google.com/gsi/client';
-        script.async = true;
-        script.defer = true;
-        script.dataset.googleIdentity = 'true';
-        document.head.appendChild(script);
-      }
-      script.addEventListener('load', loadHandler, { once: true });
-      script.addEventListener('error', errorHandler, { once: true });
-      if (script.dataset.loaded === 'true') renderGoogleButton();
-      script.addEventListener('load', () => { script.dataset.loaded = 'true'; }, { once: true });
-    }
 
     return () => {
-      disposed = true;
-      if (script && loadHandler) script.removeEventListener('load', loadHandler);
-      if (script && errorHandler) script.removeEventListener('error', errorHandler);
+      active = false;
       if (containerRef.current) containerRef.current.replaceChildren();
     };
-  }, [clientId]);
+  }, [clientId, attempt]);
 
   if (!clientId) {
-    return <p className="google-setup-hint">Google sign-in is not configured yet. Add <code>VITE_GOOGLE_CLIENT_ID</code> to the frontend environment to enable it.</p>;
-  }
-  if (status === 'error') {
-    return <p className="google-setup-hint">Google sign-in is temporarily unavailable. You can still sign in with email.</p>;
+    return (
+      <div className="google-auth-unconfigured" role="status">
+        <span className="google-auth-mark" aria-hidden="true">G</span>
+        <div>
+          <p className="google-auth-message">Google sign-in needs configuration</p>
+          <p className="google-auth-caption">Set <code>VITE_GOOGLE_CLIENT_ID</code> in <code>frontend/.env</code> to enable it. Email sign-in is still available.</p>
+        </div>
+      </div>
+    );
   }
 
   return (
-    <div className={disabled || status === 'working' ? 'pointer-events-none opacity-60' : ''}>
-      <div ref={containerRef} className="google-button-wrap" aria-label="Continue with Google" />
-      {status === 'loading' && <p className="mt-1 text-center text-[0.68rem] text-gray-400">Loading Google sign-in…</p>}
-      {status === 'working' && <p className="mt-1 text-center text-[0.68rem] text-gray-400">Signing in with Google…</p>}
+    <div className="google-auth-panel">
+      <div className="google-auth-copy">
+        <span className="google-auth-mark" aria-hidden="true">G</span>
+        <div>
+          <p className="google-auth-message">Continue with Google</p>
+          <p className="google-auth-caption">Sign in securely with your Google account</p>
+        </div>
+      </div>
+
+      <div className={disabled || status === 'working' || status === 'loading' ? 'google-auth-button is-disabled' : 'google-auth-button'}>
+        <div ref={containerRef} className="google-button-wrap" aria-label="Continue with Google" />
+      </div>
+
+      {status === 'loading' && <p className="google-auth-status" role="status">Loading Google sign-in…</p>}
+      {status === 'working' && <p className="google-auth-status" role="status">Verifying your Google account…</p>}
+      {status === 'error' && (
+        <div className="google-auth-error" role="alert">
+          <span>Google sign-in could not be loaded.</span>
+          <button type="button" onClick={() => { processingRef.current = false; setAttempt((value) => value + 1); }}>
+            Try again
+          </button>
+        </div>
+      )}
     </div>
   );
 }

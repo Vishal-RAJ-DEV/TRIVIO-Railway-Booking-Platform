@@ -53,16 +53,13 @@ export default function LoginPage() {
       const user = response.loggedInUser || response.data?.user || response.data;
       if (!user?.id) throw new Error('Google sign-in succeeded but the user profile was not returned.');
       completeLogin(user, 'Signed in with Google. Your journey starts here!');
-    } catch (err) {
-      setError(err.message || 'Google sign-in failed. Please try email sign-in.');
-      throw err;
     } finally {
       setLoading(false);
     }
   }, [completeLogin]);
 
   const handleGoogleError = useCallback((err) => {
-    setError(err.message || 'Google sign-in is unavailable. Please try email sign-in.');
+    setError(err.message || 'Google sign-in failed. Please try email sign-in.');
   }, []);
 
   const handleRegister = async (event) => {
@@ -139,9 +136,9 @@ export default function LoginPage() {
               </div>
               <div className="google-divider mb-5">or sign in with email</div>
               <form onSubmit={handleLogin} className="space-y-4">
-                <Input label="Email address" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required />
-                <Input label="Password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required />
-                <Button type="submit" loading={loading} className="w-full py-3">Sign in to TRIVIO <span aria-hidden="true">→</span></Button>
+                <Input label="Email address" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required disabled={loading} />
+                <Input label="Password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required disabled={loading} />
+                <Button type="submit" loading={loading} className="w-full py-3" disabled={loading}>Sign in to TRIVIO <span aria-hidden="true">→</span></Button>
               </form>
             </>
           )}
@@ -149,12 +146,12 @@ export default function LoginPage() {
           {tab === 'register' && (
             <form onSubmit={handleRegister} className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
-                <Input label="First name" autoComplete="given-name" value={regData.firstName} onChange={(event) => setRegData({ ...regData, firstName: event.target.value })} required />
-                <Input label="Last name" autoComplete="family-name" value={regData.lastName} onChange={(event) => setRegData({ ...regData, lastName: event.target.value })} required />
+                <Input label="First name" autoComplete="given-name" value={regData.firstName} onChange={(event) => setRegData({ ...regData, firstName: event.target.value })} required disabled={loading} />
+                <Input label="Last name" autoComplete="family-name" value={regData.lastName} onChange={(event) => setRegData({ ...regData, lastName: event.target.value })} required disabled={loading} />
               </div>
-              <Input label="Email address" type="email" autoComplete="email" value={regData.email} onChange={(event) => setRegData({ ...regData, email: event.target.value })} required />
-              <Input label="Password" type="password" autoComplete="new-password" value={regData.password} onChange={(event) => setRegData({ ...regData, password: event.target.value })} required />
-              <Input label="Confirm password" type="password" autoComplete="new-password" value={regData.confirmPassword} onChange={(event) => setRegData({ ...regData, confirmPassword: event.target.value })} required />
+              <Input label="Email address" type="email" autoComplete="email" value={regData.email} onChange={(event) => setRegData({ ...regData, email: event.target.value })} required disabled={loading} />
+              <Input label="Password" type="password" autoComplete="new-password" value={regData.password} onChange={(event) => setRegData({ ...regData, password: event.target.value })} required disabled={loading} />
+              <Input label="Confirm password" type="password" autoComplete="new-password" value={regData.confirmPassword} onChange={(event) => setRegData({ ...regData, confirmPassword: event.target.value })} required disabled={loading} />
               <Button type="submit" loading={loading} className="w-full py-3">Send verification code</Button>
             </form>
           )}

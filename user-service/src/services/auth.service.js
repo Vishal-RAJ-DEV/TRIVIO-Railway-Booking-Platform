@@ -93,82 +93,113 @@ const rotateRefreshToken = async(refreshToken, deviceId) =>{
      return {newAccessToken, newRefreshToken};
 }
 
-const verifyGoogleIdToken = async(idToken, deviceId) =>{
-     const ticket = await client.verifyIdToken({
-          idToken,
-          audience: config.GOOGLE_CLIENT_ID
-     })
-     const payload = ticket.getPayload();
+const verifyGoogleIdToken = async (idToken, deviceId) => {
+     let payload;
 
-     if(!payload.sub || !payload.email){
-          throw new UnauthorizedError("Invalid Google Token Payload")
+     try {
+          const ticket = await client.verifyIdToken({
+               idToken,
+               audience: config.GOOGLE_CLIENT_ID
+          });
+          payload = ticket.getPayload();
+     } catch (error) {
+          logger.warn('Google ID token verification failed', { error: error.message });
+          throw new UnauthorizedError('Google sign-in token is invalid or expired', 'GOOGLE_TOKEN_INVALID');
      }
 
+     if (!payload?.sub || !payload?.email || payload.email_verified !== true) {
+          throw new UnauthorizedError('Google account must provide a verified email address', 'GOOGLE_EMAIL_NOT_VERIFIED');
+     }
+
+     const normalizedEmail = payload.email.trim().toLowerCase();
+     const fullNameParts = String(payload.name || '').trim().split(/\s+/).filter(Boolean);
      const googleUser = {
-          provider: "google",
+          provider: 'google',
           providerId: payload.sub,
-          email: payload.email,
-          firstName: payload.given_name,
-          lastName: payload.family_name,
-          emailVerified: payload.email_verified || false
-     }
+          email: normalizedEmail,
+          firstName: payload.given_name || fullNameParts[0] || 'Google',
+          lastName: payload.family_name || fullNameParts.slice(1).join(' ') || ''
+     };
 
-
-     const user = await prisma.$transaction(async (tx) =>{
-          let googleAuth = await tx.authProvider.findUnique({
-               where: {
-                    provider_providerId: {
-                         provider: googleUser.provider,
-                         providerId: googleUser.providerId
-                    }
-               },
-               include: {user: true}
-          })
-
-          if(googleAuth){
-               return googleAuth.user;
-          }
-
-          let existingUser = await tx.user.findUnique({
-               where: {email: googleUser.email}
-          })
-
-          if(existingUser){
-               await tx.authProvider.create({
-                    data: {
-                         provider: googleUser.provider,
-                         providerId: googleUser.providerId,
-                         userId: existingUser.id
-                    }
-               })
-               return existingUser;
-          }
-
-          return await tx.user.create({
-               data: {
-                    email: googleUser.email,
-                    firstName: googleUser.firstName,
-                    lastName: googleUser.lastName,
-                    emailVerified: googleUser.emailVerified,
-                    AuthProviders: {
-                         create: {
+     let user;
+     try {
+          user = await prisma.$transaction(async (tx) => {
+               const googleAuth = await tx.authProvider.findUnique({
+                    where: {
+                         provider_providerId: {
                               provider: googleUser.provider,
                               providerId: googleUser.providerId
                          }
+                    },
+                    include: { user: true }
+               });
+
+               if (googleAuth) return googleAuth.user;
+
+               const existingUser = await tx.user.findFirst({
+                    where: { email: { equals: googleUser.email, mode: 'insensitive' } },
+                    include: { AuthProviders: true }
+               });
+
+               if (existingUser) {
+                    const linkedGoogleProvider = existingUser.AuthProviders.find(
+                         (provider) => provider.provider === googleUser.provider
+                    );
+
+                    if (linkedGoogleProvider && linkedGoogleProvider.providerId !== googleUser.providerId) {
+                         throw new ConflictError(
+                              'This account is already linked to a different Google account.',
+                              'GOOGLE_ACCOUNT_ALREADY_LINKED'
+                         );
                     }
+
+                    if (!linkedGoogleProvider) {
+                         await tx.authProvider.create({
+                              data: {
+                                   provider: googleUser.provider,
+                                   providerId: googleUser.providerId,
+                                   userId: existingUser.id
+                              }
+                         });
+                    }
+
+                    return existingUser;
                }
-          })
-     })
+
+               return tx.user.create({
+                    data: {
+                         email: googleUser.email,
+                         firstName: googleUser.firstName,
+                         lastName: googleUser.lastName,
+                         emailVerified: true,
+                         AuthProviders: {
+                              create: {
+                                   provider: googleUser.provider,
+                                   providerId: googleUser.providerId
+                              }
+                         }
+                    }
+               });
+          });
+     } catch (error) {
+          if (error.code === 'P2002') {
+               throw new ConflictError(
+                    'This Google account is already linked to another user.',
+                    'GOOGLE_ACCOUNT_ALREADY_LINKED'
+               );
+          }
+          throw error;
+     }
 
      const accessToken = generateAccessToken(user.id);
      const refreshToken = generateRefreshToken(user.id);
-     const {jti} = jwt.decode(refreshToken);
+     const { jti } = jwt.decode(refreshToken);
      await redis.set(`refresh:${user.id}:${deviceId}`, jti, 'EX', config.REFRESH_TOKEN_EXP_SEC);
-     const {password: _password, ...safeUser} = user;
+     const { password: _password, AuthProviders: _authProviders, ...safeUser } = user;
      await redis.set(`user:${user.id}`, JSON.stringify(safeUser), 'EX', config.REDIS_USER_TTL);
-     return {accessToken, refreshToken, loggedInUser: safeUser};
-     
-}
+     return { accessToken, refreshToken, loggedInUser: safeUser };
+};
+
 const revokeRefreshToken = async (refreshToken, deviceId) => {
      const payload = verifyRefreshToken(refreshToken);
      if (!payload?.id || !payload?.jti) return false;

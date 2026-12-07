@@ -31,7 +31,7 @@ function toClientError(error) {
   const message = error.response?.data?.message || error.response?.data?.error || error.message || 'Request failed';
   const enhancedError = new Error(message);
   enhancedError.status = error.response?.status;
-  enhancedError.code = error.response?.data?.code;
+  enhancedError.code = error.response?.data?.code || error.response?.data?.error;
   enhancedError.data = error.response?.data;
   return enhancedError;
 }
