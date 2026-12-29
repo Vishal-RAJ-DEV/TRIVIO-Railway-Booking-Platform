@@ -1,24 +1,21 @@
 import { useNavigate } from 'react-router-dom';
-import { useBookingStore } from '../../store/booking.store';
 import { useAuthStore } from '../../store/auth.store';
 import { formatSeatType } from '../../utils/format';
 import Button from '../ui/Button';
 
 export default function TrainCard({ train }) {
   const navigate = useNavigate();
-  const setSelectedTrain = useBookingStore((s) => s.setSelectedTrain);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const schedule = train.schedule;
   const seatSummary = train.seatSummary || {};
 
   const handleCheckAvailability = () => {
     if (!schedule?.scheduleId) return;
-    if (!isAuthenticated) {
-      navigate('/login?redirect=' + encodeURIComponent('/seats/' + schedule.scheduleId));
-      return;
-    }
-    setSelectedTrain(train, schedule.scheduleId);
-    navigate('/seats/' + schedule.scheduleId);
+    const params = new URLSearchParams({
+      from: train.from.stationId, to: train.to.stationId, date: schedule.departureDate.slice(0, 10),
+    });
+    const path = '/seats/' + schedule.scheduleId + '?' + params;
+    navigate(isAuthenticated ? path : '/login?redirect=' + encodeURIComponent(path));
   };
 
   return (
@@ -51,7 +48,7 @@ export default function TrainCard({ train }) {
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-cream-200 pt-4">
         <div className="flex flex-wrap gap-2">
           {Object.entries(seatSummary).filter(([key]) => key !== 'total').map(([type, count]) => (
-            count > 0 && <span key={type} className="seat-chip">{formatSeatType(type)} · {count}</span>
+            count > 0 && <span key={type} className="seat-chip">Capacity: {formatSeatType(type)} · {count}</span>
           ))}
           {!Object.values(seatSummary).some((value) => typeof value === 'number' && value > 0) && <span className="text-xs text-gray-400">Seat counts update with availability</span>}
         </div>

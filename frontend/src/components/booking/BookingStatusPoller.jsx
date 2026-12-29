@@ -1,11 +1,12 @@
 import Spinner from '../ui/Spinner';
 
-const PROCESSING_STATUSES = ['PENDING', 'SEATS_HELD', 'PAYMENT_PENDING', 'CONFIRMING'];
+const PROCESSING_STATUSES = ['PENDING', 'SEATS_HELD', 'PAYMENT_PENDING', 'CONFIRMING', 'CANCELLING'];
 
 export default function BookingStatusPoller({ status }) {
   if (!PROCESSING_STATUSES.includes(status)) return null;
 
   const messages = {
+    CANCELLING: 'Cancelling your booking...',
     PENDING: 'Creating your booking...',
     SEATS_HELD: 'Seats reserved, awaiting payment...',
     PAYMENT_PENDING: 'Waiting for payment confirmation...',

@@ -18,7 +18,7 @@ export default function PassengerForm({ index, seat, register, errors }) {
         <Input
           label="Full Name"
           placeholder="Enter name"
-          {...register(`passengers.${index}.name`, { required: 'Name is required' })}
+          {...register(`passengers.${index}.name`, { required: 'Name is required', maxLength: { value: 100, message: 'Use at most 100 characters' }, validate: value => !!value.trim() || 'Enter a name' })}
           error={errors?.passengers?.[index]?.name?.message}
         />
         <Input

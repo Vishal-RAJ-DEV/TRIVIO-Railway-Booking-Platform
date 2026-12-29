@@ -1,3 +1,5 @@
+import JourneyTimes from '../components/booking/JourneyTimes';
+import PaymentButton from '../components/booking/PaymentButton';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useBookingPolling } from '../hooks/useBookingPolling';
@@ -12,7 +14,7 @@ import { formatDate, formatDateTime, formatCurrency, formatSeatType } from '../u
 
 export default function BookingDetailPage() {
   const { bookingId } = useParams();
-  const { booking, loading, error, refresh } = useBookingPolling(bookingId);
+  const { booking, loading, error, refresh, paused, receivedAt } = useBookingPolling(bookingId);
   const [showCancel, setShowCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const showToast = useToast();
@@ -20,8 +22,8 @@ export default function BookingDetailPage() {
   const handleCancel = async () => {
     setCancelling(true);
     try {
-      await bookingApi.cancel(bookingId);
-      showToast('Booking cancelled successfully', 'success');
+      const { data } = await bookingApi.cancel(bookingId);
+      showToast(data.refundInitiated ? 'Cancelled. Refund requested.' : 'Cancelled. Check payment status for details.', 'success');
       setShowCancel(false);
       refresh();
     } catch (err) {
@@ -35,12 +37,12 @@ export default function BookingDetailPage() {
     return <div className="flex justify-center py-20"><Spinner size="lg" /></div>;
   }
 
-  if (error) {
+  if (error && !booking) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-8">
         <div className="bg-red-50 text-red-700 rounded-lg p-6 text-center">
           <p className="font-semibold">Error loading booking</p>
-          <p className="text-sm mt-1">{error}</p>
+          <p className="text-sm mt-1">{error}</p><button className="underline" onClick={refresh}>Retry</button>
         </div>
       </div>
     );
@@ -48,7 +50,8 @@ export default function BookingDetailPage() {
 
   if (!booking) return null;
 
-  const canCancel = ['CONFIRMED', 'PAYMENT_PENDING', 'SEATS_HELD'].includes(booking.status);
+  const canCancel = !error && (booking.status === 'CONFIRMED' ||
+    (booking.status === 'PAYMENT_PENDING' && booking.paymentOrder && !sessionStorage.getItem('trivio.verifying.' + booking.id)));
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
@@ -57,7 +60,18 @@ export default function BookingDetailPage() {
         <Badge status={booking.status} />
       </div>
 
-      <BookingStatusPoller status={booking.status} />
+      <JourneyTimes journey={booking.journey} />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div>
+          {booking.paymentStatus && <p>Payment: {booking.paymentStatus.replaceAll('_', ' ')}</p>}
+          {booking.refundStatus && <p role="status">Refund: {booking.refundStatus.replaceAll('_', ' ')}</p>}
+          {paused && <p role="status">{error || 'Automatic updates paused.'} Last checked {new Date(receivedAt).toLocaleTimeString()}</p>}
+        </div>
+        <button className="font-bold underline" onClick={refresh}>Refresh status</button>
+      </div>
+      {!paused && <BookingStatusPoller status={booking.status} />}
+      {!error && booking.status === 'PAYMENT_PENDING' &&
+        <PaymentButton key={booking.id} booking={booking} receivedAt={receivedAt} refresh={refresh} />}
 
       {booking.status === 'CONFIRMED' && (
         <div className="bg-green-50 border border-green-200 rounded-lg p-4 flex items-center gap-3 mb-6">
@@ -131,7 +145,7 @@ export default function BookingDetailPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b">
-                <th className="py-2 text-left text-gray-500">#</th>
+                <th className="py-2 text-left text-gray-500">Seat</th>
                 <th className="py-2 text-left text-gray-500">Name</th>
                 <th className="py-2 text-left text-gray-500">Age</th>
                 <th className="py-2 text-left text-gray-500">Gender</th>
@@ -140,7 +154,7 @@ export default function BookingDetailPage() {
             <tbody>
               {booking.passengers.map((p, i) => (
                 <tr key={p.id || i} className="border-b border-gray-50">
-                  <td className="py-2">{i + 1}</td>
+                  <td className="py-2">Seat {booking.seats.find(s => s.seatId === p.seatId)?.seatNumber ?? '-'}</td>
                   <td className="py-2">{p.name}</td>
                   <td className="py-2">{p.age}</td>
                   <td className="py-2">{p.gender}</td>
@@ -167,7 +181,7 @@ export default function BookingDetailPage() {
         danger
       >
         Are you sure you want to cancel this booking? This action cannot be undone.
-        {booking.status === 'CONFIRMED' && ' A refund will be initiated.'}
+        {booking.status === 'CONFIRMED' && ' Refund status will appear here when available.'}
       </Modal>
     </div>
   );

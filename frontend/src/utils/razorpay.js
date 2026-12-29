@@ -18,6 +18,7 @@ export function loadRazorpayScript() {
     script.dataset.razorpaySdk = 'true';
     script.onload = () => resolve(true);
     script.onerror = () => {
+      script.remove();
       scriptPromise = null;
       reject(new Error('Failed to load Razorpay SDK'));
     };
@@ -34,6 +35,7 @@ export function openRazorpayCheckout({ keyId, orderId, amount, currency, booking
     amount,
     currency: currency || 'INR',
     order_id: orderId,
+    retry: { enabled: false },
     name: 'TRIVIO',
     description: bookingDescription || 'Train Ticket Booking',
     prefill: {

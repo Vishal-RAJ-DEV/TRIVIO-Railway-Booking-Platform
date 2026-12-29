@@ -1,5 +1,6 @@
+import { bookingApi } from '../api/booking.api';
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { inventoryApi } from '../api/inventory.api';
 import { useBookingStore } from '../store/booking.store';
 import { useToast } from '../components/ui/Toast';
@@ -19,8 +20,12 @@ export default function SeatSelectionPage() {
   const selectedSeats = useBookingStore((s) => s.selectedSeats);
   const toggleSeat = useBookingStore((s) => s.toggleSeat);
   const setSelectedTrain = useBookingStore((s) => s.setSelectedTrain);
-  const fromStation = useBookingStore((s) => s.fromStation);  // --- SEGMENT BOOKING
-  const toStation = useBookingStore((s) => s.toStation);      // --- SEGMENT BOOKING
+  const [params] = useSearchParams();
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const from = params.get('from');
+  const to = params.get('to');
+  const date = params.get('date');
 
   const [availability, setAvailability] = useState(null);
   const [seats, setSeats] = useState([]);
@@ -28,56 +33,36 @@ export default function SeatSelectionPage() {
   const [filter, setFilter] = useState(null);
 
   useEffect(() => {
+    let active = true;
     async function fetchData() {
       setLoading(true);
+      setError('');
       try {
-        // --- SEGMENT BOOKING: Pass segment params to getSeats for segment-aware availability ---
-        const seatParams = {};
-        if (fromStation?.sequenceNumber && toStation?.sequenceNumber) {
-          seatParams.fromSeq = fromStation.sequenceNumber;
-          seatParams.toSeq = toStation.sequenceNumber;
-        }
-
-        const [availRes, seatsRes] = await Promise.all([
+        if (!from || !to || !date) throw new Error('Choose your boarding station, destination and date again.');
+        const journey = await bookingApi.journey(scheduleId, from, to);
+        if (journey.departureDate.slice(0, 10) !== date) throw new Error('Travel date changed. Please search again.');
+        const [availability, response] = await Promise.all([
           inventoryApi.getAvailability(scheduleId),
-          inventoryApi.getSeats(scheduleId, seatParams),
+          inventoryApi.getSeats(scheduleId, { fromSeq: journey.from.sequenceNumber, toSeq: journey.to.sequenceNumber }),
         ]);
-        const rawAvail = availRes.data || availRes;
-        const seatList = (seatsRes.data?.seats || seatsRes.seats || []).sort((a, b) => a.seatNumber - b.seatNumber);
-        setSeats(seatList);
-
-        // --- SEGMENT BOOKING: Recompute availability counts from segment-aware seat data ---
-        if (seatParams.fromSeq && seatParams.toSeq && seatList.some(s => s.segmentStatus)) {
-          const segAvail = seatList.filter(s => s.segmentStatus === 'AVAILABLE').length;
-          const segUnavail = seatList.filter(s => s.segmentStatus === 'UNAVAILABLE').length;
-          setAvailability({
-            ...rawAvail,
-            available: segAvail,
-            booked: segUnavail,
-            locked: 0,
-          });
-        } else {
-          setAvailability(rawAvail);
+        if (!active) return;
+        const rows = response.data.seats.sort((a, b) => a.seatNumber - b.seatNumber);
+        if (availability.data.status !== 'ACTIVE' || rows.some(row => !row.segmentStatus)) {
+          throw new Error('Journey availability could not be verified.');
         }
-
-        // If no selectedTrain in store, set from availability data
-        if (!selectedTrain) {
-          const avail = availRes.data || availRes;
-          setSelectedTrain({
-            trainName: avail.trainName,
-            trainNumber: avail.trainNumber,
-            trainId: avail.trainId,
-          }, scheduleId);
-        }
+        const count = rows.filter(row => row.segmentStatus === 'AVAILABLE').length;
+        setSelectedTrain(journey, scheduleId);
+        setSeats(rows);
+        setAvailability({ ...availability.data, available: count, booked: rows.length - count, locked: 0 });
       } catch (err) {
-        showToast(err.message || 'Failed to load seats', 'error');
-        navigate('/search');
+        if (active) setError(err.message || 'Unable to check availability');
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
     fetchData();
-  }, [scheduleId]);
+    return () => { active = false; };
+  }, [scheduleId, from, to, date, retry, setSelectedTrain]);
 
   const handleToggleSeat = (seat) => {
     const result = toggleSeat(seat);
@@ -85,6 +70,14 @@ export default function SeatSelectionPage() {
       showToast(`Maximum ${MAX_SEATS_PER_BOOKING} seats can be selected`, 'warning');
     }
   };
+
+  if (error) return (
+    <section className="page-container py-12">
+      <p role="alert" className="mb-4">{error}</p>
+      <button className="mr-6 underline" onClick={() => setRetry(n => n + 1)}>Retry</button>
+      <button className="underline" onClick={() => navigate('/search')}>Find trains</button>
+    </section>
+  );
 
   const filteredSeats = filter ? seats.filter((s) => s.seatType === filter) : seats;
 
@@ -98,7 +91,7 @@ export default function SeatSelectionPage() {
 
   return (
     <div className="page-shell"><div className="page-container py-9 pb-28 md:py-12 md:pb-32">
-      <div className="mb-6"><span className="eyebrow">Your next step</span><h1 className="section-heading mt-2">Choose your seats</h1><p className="mt-2 text-sm text-gray-500">{selectedTrain?.trainName || "Your selected train"} · Review availability and select seats for this journey.</p></div>
+      <div className="mb-6"><span className="eyebrow">Your next step</span><h1 className="section-heading mt-2">Choose your seats</h1><p className="mt-2 text-sm text-gray-500">{selectedTrain?.trainName || "Your selected train"} · {selectedTrain?.from?.name} to {selectedTrain?.to?.name}. Seats are held after review.</p></div>
       <AvailabilitySummary availability={availability} train={selectedTrain} />
 
       <div className="card">

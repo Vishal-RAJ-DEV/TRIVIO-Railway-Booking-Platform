@@ -1,86 +1,84 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import { useAuthStore } from '../../store/auth.store';
-import { useBookingStore } from '../../store/booking.store';
 import { bookingApi } from '../../api/booking.api';
 import { loadRazorpayScript, openRazorpayCheckout } from '../../utils/razorpay';
-import { useToast } from '../ui/Toast';
+import { holdSeconds, mayPay } from '../../utils/checkout.mjs';
+import { formatCurrency } from '../../utils/format';
 import Button from '../ui/Button';
 
-export default function PaymentButton({ passengers, scheduleId, seatIds, disabled }) {
-  const [loading, setLoading] = useState(false);
-  const user = useAuthStore((s) => s.user);
-  const reset = useBookingStore((s) => s.reset);
-  const fromStation = useBookingStore((s) => s.fromStation);  // --- SEGMENT BOOKING
-  const toStation = useBookingStore((s) => s.toStation);      // --- SEGMENT BOOKING
-  const navigate = useNavigate();
-  const showToast = useToast();
+export default function PaymentButton({ booking, receivedAt, refresh }) {
+  const user = useAuthStore(s => s.user);
+  const [now, setNow] = useState(Date.now);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const marker = 'trivio.verifying.' + booking.id;
+  const [submitted, setSubmitted] = useState(() => !!sessionStorage.getItem(marker));
+  const seconds = holdSeconds(booking, receivedAt, now);
 
-  const handlePay = async () => {
-    setLoading(true);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const pay = async () => {
+    setBusy(true);
+    setMessage('');
     try {
-      const idempotencyKey = crypto.randomUUID();
-      // --- SEGMENT BOOKING: Include fromStation/toStation segment params ---
-      const res = await bookingApi.create({
-        scheduleId, seatIds, passengers, idempotencyKey,
-        fromStationId: fromStation?.stationId,
-        toStationId: toStation?.stationId,
-        fromSeq: fromStation?.sequenceNumber,
-        toSeq: toStation?.sequenceNumber,
-      });
-      const booking = res.data || res;
-      const paymentOrder = booking.paymentOrder;
-
-      if (!paymentOrder?.gatewayOrderId) {
-        showToast('Booking created but payment order missing', 'warning');
-        navigate(`/bookings/${booking.bookingId}`);
+      await loadRazorpayScript();
+      const { data } = await bookingApi.getById(booking.id);
+      const checkedAt = Date.now();
+      if (!mayPay(data, holdSeconds(data, checkedAt, checkedAt)) || data.totalAmount !== booking.totalAmount) {
+        refresh();
+        setBusy(false);
         return;
       }
-
-      await loadRazorpayScript();
-
+      const order = data.paymentOrder;
       openRazorpayCheckout({
-        keyId: paymentOrder.keyId,
-        orderId: paymentOrder.gatewayOrderId,
-        amount: paymentOrder.amount,
-        currency: paymentOrder.currency || 'INR',
-        bookingDescription: `Booking ${booking.bookingId}`,
-        user,
-        onSuccess: async (response) => {
+        keyId: order.keyId, orderId: order.gatewayOrderId,
+        amount: Math.round(order.amount * 100), currency: order.currency,
+        bookingDescription: data.trainName, user,
+        onSuccess: async response => {
+          setSubmitted(true);
+          sessionStorage.setItem(marker, '1');
           try {
-            await bookingApi.verifyPayment(booking.bookingId, {
+            await bookingApi.verifyPayment(data.id, {
               razorpayPaymentId: response.razorpay_payment_id,
               razorpaySignature: response.razorpay_signature,
             });
-            showToast('Payment verified! Confirming booking...', 'success');
-          } catch (err) {
-            showToast('Payment received. Confirmation may take a moment.', 'warning');
+          } catch {
+            setMessage('Verification is delayed. Check the status before paying again.');
+          } finally {
+            setBusy(false);
+            refresh();
           }
-          reset();
-          navigate(`/bookings/${booking.bookingId}`);
         },
         onDismiss: () => {
-          showToast('Payment cancelled. Your seats are held temporarily.', 'warning');
-          reset();
-          navigate(`/bookings/${booking.bookingId}`);
+          setMessage('Checkout closed. We will check your payment status.');
+          setBusy(false);
+          refresh();
         },
-        onFailure: (response) => {
-          showToast('Payment failed: ' + (response?.error?.description || 'Unknown error'), 'error');
-          reset();
-          navigate(`/bookings/${booking.bookingId}`);
+        onFailure: () => {
+          setMessage('Payment attempt failed. Checking the order status.');
+          setBusy(false);
+          refresh();
         },
       });
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Booking failed';
-      showToast(msg, 'error');
-    } finally {
-      setLoading(false);
+      setMessage(err.message);
+      setBusy(false);
+      refresh();
     }
   };
 
+  const processing = submitted || ['AUTHORIZED', 'CAPTURED'].includes(booking.paymentStatus);
   return (
-    <Button onClick={handlePay} loading={loading} disabled={disabled} className="w-full text-base py-3">
-      Confirm & Pay
-    </Button>
+    <div className="card mb-4">
+      {processing ? <p role="status">Checking your payment. Please do not pay again.</p> :
+        <p>{seconds ? 'Hold remaining ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') : 'Hold ended. Check the latest booking status.'}</p>}
+      {!submitted && mayPay(booking, seconds) && (
+        <Button className="mt-3 w-full" loading={busy} onClick={pay}>Continue to pay {formatCurrency(booking.totalAmount)}</Button>
+      )}
+      {message && <p role="status" className="mt-2 text-sm">{message}</p>}
+    </div>
   );
 }

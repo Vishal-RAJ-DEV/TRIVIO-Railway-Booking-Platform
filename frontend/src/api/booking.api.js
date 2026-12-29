@@ -1,6 +1,10 @@
 import client from './client';
 
 export const bookingApi = {
+  journey: (id, from, to) => client.get('/bookings/journeys/' + encodeURIComponent(id), {
+    params: { from, to },
+  }).then((r) => r.data.data),
+
   create: (data) => client.post('/bookings/bookings', data).then((r) => r.data),
 
   list: (status, page = 1, limit = 10) => {
