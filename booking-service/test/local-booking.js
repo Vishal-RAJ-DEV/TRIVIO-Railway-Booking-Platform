@@ -26,14 +26,14 @@ test('local booking, duplicate submission, confirmation, cancellation and releas
      const paymentOrderId = randomUUID();
      t.after(async () => {
           try {
-               const row = await prisma.booking.findFirst({ where: { userId, idempotencyKey: key } });
+               const row = await prisma.booking.findFirst({ where: { userId } });
                if (row) {
                     if (['CONFIRMED', 'PAYMENT_PENDING', 'SEATS_HELD'].includes(row.status)) {
                          await service.cancelBooking(row.id, userId);
                     }
                     await prisma.$transaction([
-                         prisma.idempotencyRecord.deleteMany({ where: { eventKey: 'booking:' + key } }),
-                         prisma.booking.deleteMany({ where: { id: row.id, userId, status: 'CANCELLED' } }),
+                         prisma.idempotencyRecord.deleteMany({ where: { eventKey: 'booking:' + row.idempotencyKey } }),
+                         prisma.booking.deleteMany({ where: { id: row.id, userId, status: { in: ['CANCELLED', 'EXPIRED', 'FAILED'] } } }),
                     ]);
                }
           } finally {
@@ -43,6 +43,10 @@ test('local booking, duplicate submission, confirmation, cancellation and releas
 
      t.mock.method(paymentClient, 'createPaymentOrder', async (id, amount) => ({
           paymentOrderId, gatewayOrderId: 'test-' + id, amount, currency: 'INR', keyId: 'local',
+     }));
+     t.mock.method(paymentClient, 'getPaymentStatus', async () => ({
+          bookingId: paymentClient.createPaymentOrder.mock.calls[0].arguments[0],
+          userId, status: 'CREATED', amount: seat.price, gatewayOrderId: 'test', keyId: 'local',
      }));
      t.mock.method(paymentClient, 'initiateRefund', async () => ({ status: 'INITIATED' }));
      t.mock.method(userClient, 'getUserById', async () => ({ email: 'test@example.invalid', firstName: 'Test' }));
@@ -62,9 +66,27 @@ test('local booking, duplicate submission, confirmation, cancellation and releas
           from.stationId, to.stationId, from.sequenceNumber, to.sequenceNumber);
      const result = await submit();
      assert.equal(result.status, 'PAYMENT_PENDING');
-     assert.equal((await submit()).bookingId, result.bookingId);
+     const recovered = await submit();
+     assert.equal(recovered.bookingId, result.bookingId);
+     assert.equal(recovered.paymentOrder.gatewayOrderId, 'test');
+     assert.equal(recovered.journey.from.code, 'JP');
+     await assert.rejects(service.createBooking(userId, scheduleId, [seat.seatId],
+          [{ name: 'Changed', age: 30, gender: 'OTHER' }], key, from.stationId, to.stationId),
+          err => err.code === 'ATTEMPT_CHANGED');
      assert.equal(paymentClient.createPaymentOrder.mock.callCount(), 1);
 
+     if (process.env.TEST_EXPIRED_HOLD === '1') {
+          await prisma.booking.update({
+               where: { id: result.bookingId }, data: { lockExpiresAt: new Date(Date.now() - 1000) },
+          });
+          await service.handlePaymentSuccess(paymentOrderId, randomUUID(), seat.price);
+          const expired = await service.getBooking(result.bookingId, userId);
+          assert.equal(expired.status, 'EXPIRED');
+          assert.equal(expired.paymentOrder, null);
+          assert.equal(paymentClient.initiateRefund.mock.callCount(), 1);
+          assert.equal((await getSeats()).find(s => s.seatId === seat.seatId).segmentStatus, 'AVAILABLE');
+          return;
+     }
      const paymentId = randomUUID();
      await service.handlePaymentSuccess(paymentOrderId, paymentId, seat.price);
      await service.handlePaymentSuccess(paymentOrderId, paymentId, seat.price);
@@ -77,6 +99,9 @@ test('local booking, duplicate submission, confirmation, cancellation and releas
      const cancelled = await service.cancelBooking(result.bookingId, userId);
      assert.equal(cancelled.status, 'CANCELLED');
      assert.equal(cancelled.refundInitiated, true);
+     const closed = await submit();
+     assert.equal(closed.status, 'CANCELLED');
+     assert.equal(closed.paymentOrder, null);
      assert.equal(paymentClient.initiateRefund.mock.callCount(), 1);
      assert.equal((await getSeats()).find(s => s.seatId === seat.seatId).segmentStatus, 'AVAILABLE');
 });

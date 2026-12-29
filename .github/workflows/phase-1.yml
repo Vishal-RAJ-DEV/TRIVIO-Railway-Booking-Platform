@@ -17,6 +17,10 @@ jobs:
         run: git ls-files -z '*-service/*.js' 'api-gateway/*.js' 'shared/*.js' 'scripts/*.js' | xargs -0 -n 1 node --check
       - name: Verify railway data
         run: npm --prefix admin-service test
+      - name: Check journey and payment transitions
+        run: |
+          npm --prefix payment-service ci --ignore-scripts
+          node --test booking-service/test/journey.test.js payment-service/test/payment.test.js
       - name: Verify migration files are included
         run: |
           for service in admin booking inventory payment user; do

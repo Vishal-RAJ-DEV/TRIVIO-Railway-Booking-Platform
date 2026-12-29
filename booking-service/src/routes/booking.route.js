@@ -1,6 +1,7 @@
 const express = require('express');
 const { getUserContext } = require('../middlewares/getUserContext.middleware');
 const {
+     getJourney,
      createBooking,
      getBooking,
      getUserBookings,
@@ -11,6 +12,7 @@ const {
 const router = express.Router();
 
 // All booking routes require authentication (user context from gateway)
+router.get('/journeys/:scheduleId', getUserContext, getJourney);
 router.post('/bookings', getUserContext, createBooking);
 router.get('/bookings', getUserContext, getUserBookings);
 router.get('/bookings/:bookingId', getUserContext, getBooking);

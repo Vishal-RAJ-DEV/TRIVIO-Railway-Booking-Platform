@@ -67,3 +67,9 @@ exports.cancelBooking = asyncHandler(async (req, res) => {
           data: result,
      });
 });
+
+exports.getJourney = asyncHandler(async (req, res) => {
+     const { from, to } = req.query;
+     const data = await bookingService.getJourney(req.params.scheduleId, from, to);
+     res.json({ success: true, data });
+});

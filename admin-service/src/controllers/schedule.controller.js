@@ -36,3 +36,7 @@ exports.getAllSchedules = asyncHandler(async(req, res) =>{
      const schedules = await scheduleService.getAllSchedules(req.query);
      res.status(200).json({ success: true, data: schedules });
 });
+exports.getTimetable = asyncHandler(async (req, res) => {
+     const data = await scheduleService.getTimetable(req.params.scheduleId);
+     res.json({ success: true, data });
+});

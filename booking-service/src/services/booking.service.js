@@ -60,22 +60,32 @@ const fetchStationName = async (stationId) => {
 
 // ─── Idempotency Helper ──────────────────────────────────────────────────────
 
-const checkIdempotency = async (key) => {
-     const existing = await prisma.idempotencyRecord.findUnique({ where: { eventKey: key } });
-     if (existing) {
-          logger.info(`Idempotent request: ${key}`);
-          return existing.response;
+const { resolveJourney, validatePassengers } = require('./journey.service');
+const { createHash } = require('node:crypto');
+const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+const getJourney = async (scheduleId, from, to) => {
+     if (![scheduleId, from, to].every(id => typeof id === 'string' && id.trim())) {
+          throw new BadRequestError('Select a schedule and both stations');
      }
-     return null;
+     try {
+          return resolveJourney(await stationClient.getTimetable(scheduleId), from, to);
+     } catch (err) {
+          if (err.response?.status === 404) throw new NotFoundError('Schedule not found');
+          throw err;
+     }
 };
 
-const saveIdempotency = async (key, response) => {
-     await prisma.idempotencyRecord.create({
-          data: { eventKey: key, response },
-     });
+// A retry recovers the current booking, never a cached payment instruction.
+const recoverAttempt = async (eventKey, fingerprint, userId) => {
+     const attempt = await prisma.idempotencyRecord.findUnique({ where: { eventKey } });
+     if (!attempt) return null;
+     if (attempt.response.fingerprint !== fingerprint) {
+          throw new ConflictError('Booking request changed. Start a new attempt.', 'ATTEMPT_CHANGED');
+     }
+     const current = await getBooking(attempt.response.bookingId, userId);
+     return { ...current, bookingId: current.id, recovered: true };
 };
-
-// ─── Create Booking ──────────────────────────────────────────────────────────
 
 // --- SEGMENT BOOKING: Added fromStationId, toStationId, fromSeq, toSeq params ---
 const createBooking = async (userId, scheduleId, seatIds, passengers, idempotencyKey, fromStationId, toStationId, fromSeq, toSeq) => {
@@ -89,18 +99,23 @@ const createBooking = async (userId, scheduleId, seatIds, passengers, idempotenc
      if (seatIds.length !== passengers.length) {
           throw new BadRequestError('Number of seats must match number of passengers');
      }
-     if (!idempotencyKey) {
-          throw new BadRequestError('idempotencyKey is required');
+     if (typeof idempotencyKey !== 'string' || !idempotencyKey.trim() || idempotencyKey.length > 128) {
+          throw new BadRequestError('Invalid idempotency key');
      }
+     passengers = validatePassengers(seatIds, passengers);
+     idempotencyKey = digest([userId, idempotencyKey]);
+     const eventKey = 'booking:' + idempotencyKey;
+     const fingerprint = digest([scheduleId, seatIds, passengers, fromStationId, toStationId]);
+     const previous = await recoverAttempt(eventKey, fingerprint, userId);
+     if (previous) return previous;
 
-     // --- SEGMENT BOOKING: Validate segment params if provided ---
-     if (fromSeq && toSeq && fromSeq >= toSeq) {
-          throw new BadRequestError('fromStation must come before toStation in route');
+     const journey = await getJourney(scheduleId, fromStationId, toStationId);
+     if ((fromSeq != null && fromSeq !== journey.from.sequenceNumber) ||
+          (toSeq != null && toSeq !== journey.to.sequenceNumber)) {
+          throw new BadRequestError('Station sequence does not match this schedule');
      }
-
-     // 2. Check idempotency
-     const cached = await checkIdempotency(`booking:${idempotencyKey}`);
-     if (cached) return cached;
+     fromSeq = journey.from.sequenceNumber;
+     toSeq = journey.to.sequenceNumber;
 
      // 3. Fetch schedule availability and seat details from inventory
      const availability = await inventoryClient.getAvailability(scheduleId);
@@ -108,12 +123,12 @@ const createBooking = async (userId, scheduleId, seatIds, passengers, idempotenc
           throw new BadRequestError('Schedule is not active');
      }
 
-     // Prevent booking trains that have already departed
-     if (new Date(availability.departureDate) < new Date()) {
-          throw new BadRequestError('Cannot book a train that has already departed');
-     }
+     if (journey.trainId !== availability.trainId || new Date(journey.departureDate).getTime() !== new Date(availability.departureDate).getTime()) throw new ConflictError('Schedule changed');
+     const ttl = Math.min(600, config.BOOKING_TTL_SECONDS, config.LOCK_TTL_SECONDS,
+          Math.floor((Date.parse(journey.boardingAt) - Date.now()) / 1000));
+     if (ttl < 1) throw new ConflictError('Boarding time has passed');
+     const lockExpiresAt = new Date(Date.now() + ttl * 1000);
 
-     // --- SEGMENT BOOKING: Pass segment params to get segment-aware seat availability ---
      const seatData = await inventoryClient.getSeats(scheduleId, {
           fromSeq: fromSeq || undefined,
           toSeq: toSeq || undefined,
@@ -147,12 +162,14 @@ const createBooking = async (userId, scheduleId, seatIds, passengers, idempotenc
           scheduleId,
           sortedSeatIds,
           `pre-${Date.now()}`, // temporary ID before booking is created
-          config.BOOKING_TTL_SECONDS,
+          ttl,
           fromSeq,  // --- SEGMENT BOOKING: include in lock key
           toSeq     // --- SEGMENT BOOKING: include in lock key
      );
 
      if (!acquired) {
+          const replay = await recoverAttempt(eventKey, fingerprint, userId);
+          if (replay) return replay;
           throw new ConflictError(
                'One or more seats are being booked by another user. Please try again.',
                'SEATS_LOCKED'
@@ -161,48 +178,52 @@ const createBooking = async (userId, scheduleId, seatIds, passengers, idempotenc
 
      let booking;
      try {
-          // 6. Create booking record in DB
-          const lockExpiresAt = new Date(Date.now() + config.BOOKING_TTL_SECONDS * 1000);
+          // 6. Reserve the attempt atomically with the booking.
+          booking = await prisma.$transaction(async tx => {
+               const row = await tx.booking.create({
+                    data: {
+                         userId,
+                         scheduleId,
+                         trainId: availability.trainId,
+                         trainNumber: availability.trainNumber,
+                         trainName: availability.trainName,
+                         departureDate: new Date(availability.departureDate),
+                         status: 'PENDING',
+                         totalAmount,
+                         seatCount: seatIds.length,
+                         fromStationId: fromStationId || null,  // --- SEGMENT BOOKING
+                         toStationId: toStationId || null,      // --- SEGMENT BOOKING
+                         fromSeq: fromSeq || null,              // --- SEGMENT BOOKING
+                         toSeq: toSeq || null,                  // --- SEGMENT BOOKING
+                         idempotencyKey,
+                         lockExpiresAt,
+                         seats: {
+                              create: bookingSeats.map((seat, index) => ({
+                                   seatId: seat.seatId,
+                                   seatNumber: seat.seatNumber,
+                                   seatType: seat.seatType,
+                                   price: seat.price,
+                              })),
+                         },
+                         passengers: {
+                              create: passengers.map((p, index) => ({
+                                   name: p.name,
+                                   age: p.age,
+                                   gender: p.gender,
+                                   seatId: seatIds[index] || null, // use original order to match user's intended seat assignment
+                              })),
+                         },
+                    },
+                    include: { seats: true, passengers: true },
+               });
 
-          booking = await prisma.booking.create({
-               data: {
-                    userId,
-                    scheduleId,
-                    trainId: availability.trainId,
-                    trainNumber: availability.trainNumber,
-                    trainName: availability.trainName,
-                    departureDate: new Date(availability.departureDate),
-                    status: 'PENDING',
-                    totalAmount,
-                    seatCount: seatIds.length,
-                    fromStationId: fromStationId || null,  // --- SEGMENT BOOKING
-                    toStationId: toStationId || null,      // --- SEGMENT BOOKING
-                    fromSeq: fromSeq || null,              // --- SEGMENT BOOKING
-                    toSeq: toSeq || null,                  // --- SEGMENT BOOKING
-                    idempotencyKey,
-                    lockExpiresAt,
-                    seats: {
-                         create: bookingSeats.map((seat, index) => ({
-                              seatId: seat.seatId,
-                              seatNumber: seat.seatNumber,
-                              seatType: seat.seatType,
-                              price: seat.price,
-                         })),
-                    },
-                    passengers: {
-                         create: passengers.map((p, index) => ({
-                              name: p.name,
-                              age: p.age,
-                              gender: p.gender,
-                              seatId: seatIds[index] || null, // use original order to match user's intended seat assignment
-                         })),
-                    },
-               },
-               include: { seats: true, passengers: true },
+               await tx.idempotencyRecord.create({
+                    data: { eventKey, response: { bookingId: row.id, fingerprint, journey } },
+               });
+               return row;
           });
 
-          // 7. Execute saga Step 1: Hold seats in inventory
-          await saga.executeHoldSeats(booking, sortedSeatIds, config.LOCK_TTL_SECONDS, fromSeq, toSeq); // --- SEGMENT BOOKING
+          await saga.executeHoldSeats(booking, sortedSeatIds, ttl, fromSeq, toSeq);
 
           // 8. Execute saga Step 2: Create payment order
           const paymentOrder = await saga.executeCreatePayment(booking);
@@ -213,7 +234,7 @@ const createBooking = async (userId, scheduleId, seatIds, passengers, idempotenc
                include: { seats: true, passengers: true },
           });
 
-          // 9. Save idempotency
+          // The order may be resumed through the authenticated booking detail.
           const response = {
                bookingId: booking.id,
                status: booking.status,
@@ -239,7 +260,8 @@ const createBooking = async (userId, scheduleId, seatIds, passengers, idempotenc
                },
           };
 
-          await saveIdempotency(`booking:${idempotencyKey}`, response);
+          response.journey = journey;
+          response.serverTime = new Date();
 
           return response;
 
@@ -249,8 +271,8 @@ const createBooking = async (userId, scheduleId, seatIds, passengers, idempotenc
 
           if (booking) {
                await saga.compensateAll(booking, sortedSeatIds);
-               await prisma.booking.update({
-                    where: { id: booking.id },
+               await prisma.booking.updateMany({
+                    where: { id: booking.id, status: { in: ['PENDING', 'SEATS_HELD'] } },
                     data: {
                          status: 'FAILED',
                          failureReason: error.response?.data?.message || error.message,
@@ -261,6 +283,10 @@ const createBooking = async (userId, scheduleId, seatIds, passengers, idempotenc
           // Release Redis locks (segment-aware)
           await releaseSeatLocks(scheduleId, sortedSeatIds, lockValue, fromSeq, toSeq);
 
+          if (!booking && error.code === 'P2002') {
+               const replay = await recoverAttempt(eventKey, fingerprint, userId);
+               if (replay) return replay;
+          }
           throw error;
      }
 };
@@ -284,6 +310,25 @@ const handlePaymentSuccess = async (paymentOrderId, gatewayPaymentId, amount) =>
           return;
      }
 
+     if (['EXPIRED', 'FAILED', 'CANCELLED'].includes(booking.status)) {
+          // Keep late captures visible for reconciliation. Never issue a ticket after release.
+          await prisma.booking.updateMany({
+               where: { id: booking.id, status: booking.status },
+               data: { failureReason: 'Payment received after closure. Check refund status.' },
+          });
+          return;
+     }
+     if (booking.status === 'PAYMENT_PENDING' && (booking.lockExpiresAt <= new Date() ||
+          Math.round(amount * 100) !== Math.round(booking.totalAmount * 100))) {
+          await casUpdateBooking(booking.id, booking.version, {
+               status: booking.lockExpiresAt <= new Date() ? 'EXPIRED' : 'FAILED',
+               failureReason: 'Payment could not be applied. Check refund status.',
+          });
+          const heldIds = booking.seats.map(s => s.seatId);
+          await saga.compensateAll(booking, heldIds);
+          await forceReleaseSeatLocks(booking.scheduleId, heldIds, booking.fromSeq, booking.toSeq);
+          return;
+     }
      if (booking.status !== 'PAYMENT_PENDING') {
           logger.warn(`Booking ${booking.id} in unexpected status: ${booking.status}`);
           return;
@@ -466,10 +511,16 @@ const cancelBooking = async (bookingId, userId) => {
           throw new NotFoundError('Booking not found');
      }
 
-     if (['CANCELLED', 'CANCELLING', 'FAILED', 'EXPIRED', 'CONFIRMING'].includes(booking.status)) {
+     if (!['CONFIRMED', 'PAYMENT_PENDING', 'SEATS_HELD'].includes(booking.status)) {
           throw new ConflictError(`Booking is already ${booking.status}`);
      }
 
+     if (booking.status === 'PAYMENT_PENDING') {
+          const payment = await paymentClient.getPaymentStatus(booking.paymentOrderId);
+          if (payment.status !== 'CREATED' || payment.gatewayPaymentId) {
+               throw new ConflictError('Payment is processing. Refresh before cancelling.');
+          }
+     }
      const seatIds = booking.seats.map(s => s.seatId).sort();
      let refundInitiated = false;
 
@@ -588,7 +639,30 @@ const getBooking = async (bookingId, userId) => {
           throw new NotFoundError('Booking not found');
      }
 
+     const attempt = await prisma.idempotencyRecord.findUnique({
+          where: { eventKey: 'booking:' + booking.idempotencyKey },
+     });
+     let payment = null;
+     if (booking.paymentOrderId) {
+          try {
+               payment = await paymentClient.getPaymentStatus(booking.paymentOrderId);
+          } catch (err) {
+               logger.warn('Payment status temporarily unavailable', { bookingId });
+          }
+     }
+     const canResume = booking.status === 'PAYMENT_PENDING' && booking.lockExpiresAt > new Date() &&
+          payment?.status === 'CREATED' && !payment.gatewayPaymentId &&
+          payment.bookingId === booking.id && payment.userId === userId && payment.amount === booking.totalAmount;
      return {
+          serverTime: new Date(),
+          journey: attempt?.response?.journey,
+          paymentStatus: payment?.status || (booking.paymentOrderId ? 'UNKNOWN' : null),
+          refundStatus: payment?.refunds?.[0]?.status ||
+               (payment?.status === 'CAPTURED' && ['EXPIRED', 'FAILED', 'CANCELLED'].includes(booking.status) ? 'REVIEW_REQUIRED' : null),
+          paymentOrder: canResume ? {
+               gatewayOrderId: payment.gatewayOrderId, amount: payment.amount,
+               currency: payment.currency, keyId: payment.keyId,
+          } : null,
           id: booking.id,
           status: booking.status,
           scheduleId: booking.scheduleId,
@@ -815,6 +889,7 @@ const handleScheduleCancelled = async (scheduleId) => {
 };
 
 module.exports = {
+     getJourney,
      createBooking,
      handlePaymentSuccess,
      handlePaymentFailure,

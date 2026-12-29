@@ -68,9 +68,14 @@ const startServer = async () => {
                );
           });
 
+          const { flushEvents } = require('./services/paymentEvents');
+          void flushEvents();
+          const deliveryTimer = setInterval(flushEvents, 10000);
+
           // Graceful shutdown
           const shutdown = async () => {
                logger.info('Shutting down gracefully...');
+               clearInterval(deliveryTimer);
                server.close(async () => {
                     await disconnectProducer();
                     logger.info('Server closed');

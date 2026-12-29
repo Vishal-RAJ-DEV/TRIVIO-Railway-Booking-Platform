@@ -1,3 +1,4 @@
+param([string]$FrontendPath = 'frontend')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $logs = Join-Path $root 'logs'
@@ -18,7 +19,10 @@ try {
     $services = 'admin-service','inventory-service','search-service','user-service',
                 'payment-service','booking-service','notification-service','api-gateway','frontend'
     foreach ($service in $services) {
-        $folder = Join-Path $root $service
+        $folder = if ($service -eq 'frontend') { Join-Path $root $FrontendPath } else { Join-Path $root $service }
+        if ($service -eq 'frontend' -and !(Test-Path (Join-Path $folder 'node_modules/vite/bin/vite.js'))) {
+            throw "Run npm ci in $folder before starting Vite."
+        }
         $entry = if ($service -eq 'frontend') { 'node_modules/vite/bin/vite.js --strictPort' } else { 'src/index.js' }
         $pidFile = Join-Path $logs "$service.pid.log"
         if (Test-Path $pidFile) {

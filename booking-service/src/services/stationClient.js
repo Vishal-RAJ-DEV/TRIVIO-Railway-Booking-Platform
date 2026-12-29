@@ -54,6 +54,11 @@ async function withRetry(fn, maxRetries = 3) {
 }
 
 const stationClient = {
+     async getTimetable(scheduleId) {
+          const { data } = await client.get('/schedules/internal/' + encodeURIComponent(scheduleId));
+          return data.data;
+     },
+
      async getStationById(stationId) {
           if (!stationId) return null;
 

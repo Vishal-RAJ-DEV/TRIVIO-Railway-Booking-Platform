@@ -39,10 +39,14 @@ async function executeHoldSeats(booking, seatIds, ttlSeconds, fromSeq, toSeq) {
                data: { status: 'COMPLETED', response: result },
           });
 
-          await prisma.booking.update({
-               where: { id: booking.id },
-               data: { status: 'SEATS_HELD' },
+          const held = await prisma.booking.updateMany({
+               where: { id: booking.id, status: 'PENDING', lockExpiresAt: { gt: new Date() } },
+               data: { status: 'SEATS_HELD', version: { increment: 1 } },
           });
+          if (!held.count) {
+               await inventoryClient.releaseSeats(booking.scheduleId, seatIds, booking.userId, fromSeq, toSeq);
+               throw new Error('Booking closed before inventory responded');
+          }
 
           logger.info(`Saga HOLD_SEATS completed for booking ${booking.id}`);
           return result;
@@ -82,14 +86,16 @@ async function executeCreatePayment(booking) {
                data: { status: 'COMPLETED', response: result },
           });
 
-          await prisma.booking.update({
-               where: { id: booking.id },
+          const pending = await prisma.booking.updateMany({
+               where: { id: booking.id, status: 'SEATS_HELD', lockExpiresAt: { gt: new Date() } },
                data: {
+                    version: { increment: 1 },
                     status: 'PAYMENT_PENDING',
                     paymentOrderId: result.paymentOrderId,
                },
           });
 
+          if (!pending.count) throw new Error('Booking closed before order creation');
           logger.info(`Saga CREATE_PAYMENT completed for booking ${booking.id}`);
           return result;
 

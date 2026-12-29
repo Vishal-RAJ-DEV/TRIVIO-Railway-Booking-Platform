@@ -115,4 +115,25 @@ const cancelSchedule = async (scheduleId) => {
      return updated;
 };
 
-module.exports = { createSchedule, getAllSchedules, cancelSchedule };
+const getTimetable = async (scheduleId) => {
+     const schedule = await prisma.schedule.findUnique({
+          where: { id: scheduleId },
+          include: { train: { include: {
+               route: { include: { routeStations: {
+                    orderBy: { sequenceNumber: 'asc' }, include: { station: true },
+               } } },
+          } } },
+     });
+     if (!schedule?.train.route) throw new NotFoundError('Schedule or route not found');
+     const { train, departureDate, status } = schedule;
+     return {
+          scheduleId, departureDate, status, trainId: train.id,
+          trainName: train.trainName, trainNumber: train.trainNumber,
+          stops: train.route.routeStations.map(stop => ({
+               stationId: stop.stationId, name: stop.station.name, code: stop.station.code,
+               sequenceNumber: stop.sequenceNumber, arrival: stop.arrivalTime, departure: stop.departureTime,
+          })),
+     };
+};
+
+module.exports = { getTimetable, createSchedule, getAllSchedules, cancelSchedule };

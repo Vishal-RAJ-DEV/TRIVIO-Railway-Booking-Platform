@@ -1,6 +1,6 @@
 const prisma = require('../config/prisma');
 const logger = require('../config/logger');
-const paymentProducer = require('../kafka/producer/payment.producer');
+const { recordOutcome } = require('./paymentEvents');
 const { getGateway } = require('./gateways/gateway.factory');
 const { BadRequestError, NotFoundError, ConflictError } = require('../utils/error');
 const { config } = require('../config');
@@ -91,279 +91,97 @@ const handleWebhook = async (rawBody, signature) => {
 
      // Verify signature
      const isValid = gateway.verifyWebhookSignature(rawBody, signature);
-     if (!isValid) {
-          logger.warn('Webhook signature verification failed');
-          throw new BadRequestError('Invalid webhook signature', 'INVALID_SIGNATURE');
+
+     if (!isValid) throw new BadRequestError('Invalid webhook signature', 'INVALID_SIGNATURE');
+     const { event, payload } = JSON.parse(rawBody.toString('utf8'));
+     if (['refund.created', 'refund.processed', 'refund.failed'].includes(event)) {
+          return handleRefund(event, payload?.refund?.entity);
      }
-
-     const payload = typeof rawBody === 'string' ? JSON.parse(rawBody) : JSON.parse(rawBody.toString('utf8'));
-     const event = payload.event;
-     const paymentEntity = payload.payload?.payment?.entity;
-
-     if (!paymentEntity) {
-          logger.warn('Webhook payload missing payment entity', { event });
-          return { status: 'ignored', event };
-     }
-
-     const gatewayOrderId = paymentEntity.order_id;
-     const gatewayPaymentId = paymentEntity.id;
-
-     // Find payment order
-     const paymentOrder = await prisma.paymentOrder.findUnique({
-          where: { gatewayOrderId },
-     });
-
-     if (!paymentOrder) {
-          logger.warn(`Payment order not found for gateway order: ${gatewayOrderId}`);
-          return { status: 'ignored', reason: 'order_not_found' };
-     }
-
-     // Audit log the webhook
+     const entity = payload?.payment?.entity;
+     if (!entity?.order_id || !entity.id) return { status: 'ignored' };
+     const order = await prisma.paymentOrder.findUnique({ where: { gatewayOrderId: entity.order_id } });
+     if (!order) throw new NotFoundError('Payment order not recorded yet');
      await prisma.paymentAuditLog.create({
-          data: {
-               paymentOrderId: paymentOrder.id,
-               action: `WEBHOOK_${event.toUpperCase().replace(/\./g, '_')}`,
-               gatewayResponse: payload,
-          },
+          data: { paymentOrderId: order.id, action: 'WEBHOOK_' + event, gatewayResponse: payload },
      });
-
      if (event === 'payment.captured' || event === 'payment.authorized') {
-          return handlePaymentCaptured(paymentOrder, gatewayPaymentId, paymentEntity);
+          return applyPayment(order, entity);
      }
-
-     if (event === 'payment.failed') {
-          return handlePaymentFailed(paymentOrder, gatewayPaymentId, paymentEntity);
+     if (event === 'payment.failed' && (!order.gatewayPaymentId || entity.id === order.gatewayPaymentId)) {
+          await recordOutcome(order, 'FAILED', entity.id, entity.error_description || 'payment_failed');
+          return { status: 'failed' };
      }
-
-     if (event === 'refund.processed' || event === 'refund.created') {
-          return handleRefundProcessed(paymentOrder, payload.payload?.refund?.entity);
-     }
-
-     logger.info(`Webhook event ignored: ${event}`);
-     return { status: 'ignored', event };
+     return { status: 'ignored' };
 };
 
-const handlePaymentCaptured = async (paymentOrder, gatewayPaymentId, paymentEntity) => {
-     // Idempotent: already captured
-     if (paymentOrder.status === 'CAPTURED') {
-          logger.info(`Payment already captured: ${paymentOrder.id}`);
-          return { status: 'already_processed' };
+const applyPayment = async (order, entity) => {
+     if (!entity?.id || entity.order_id !== order.gatewayOrderId ||
+          entity.amount !== Math.round(order.amount * 100) || entity.currency !== order.currency) {
+          throw new ConflictError('Provider payment does not match order');
      }
-
-     if (paymentOrder.status !== 'CREATED') {
-          logger.warn(`Cannot capture payment in status: ${paymentOrder.status}`, {
-               paymentOrderId: paymentOrder.id,
+     if (entity.status === 'authorized') {
+          await prisma.paymentOrder.updateMany({
+               where: { id: order.id, status: 'CREATED', gatewayPaymentId: null },
+               data: { gatewayPaymentId: entity.id },
           });
-          return { status: 'invalid_state', currentStatus: paymentOrder.status };
+          return { status: 'AUTHORIZED' };
      }
-
-     // Update payment order
-     await prisma.paymentOrder.update({
-          where: { id: paymentOrder.id },
-          data: {
-               status: 'CAPTURED',
-               gatewayPaymentId,
-               gatewaySignature: paymentEntity.acquirer_data?.auth_code || null,
-               version: { increment: 1 },
-          },
-     });
-
-     logger.info(`Payment captured: ${paymentOrder.id}`, { gatewayPaymentId });
-
-     // Publish PAYMENT_SUCCESS to Kafka
-     await paymentProducer.publishPaymentSuccess(
-          paymentOrder.id,
-          paymentOrder.bookingId,
-          gatewayPaymentId,
-          paymentOrder.amount
-     ).catch(err => {
-          logger.error('Failed to publish PAYMENT_SUCCESS', { error: err.message });
-     });
-
-     return { status: 'captured', paymentOrderId: paymentOrder.id };
+     if (entity.status !== 'captured') throw new ConflictError('Payment capture pending');
+     const changed = await recordOutcome(order, 'CAPTURED', entity.id);
+     if (!changed) {
+          const latest = await prisma.paymentOrder.findUnique({ where: { id: order.id } });
+          if (latest.status !== 'CAPTURED' || latest.gatewayPaymentId !== entity.id) {
+               throw new ConflictError('Payment requires reconciliation');
+          }
+     }
+     return { paymentOrderId: order.id, status: 'CAPTURED', gatewayPaymentId: entity.id };
 };
 
-const handlePaymentFailed = async (paymentOrder, gatewayPaymentId, paymentEntity) => {
-     // Idempotent: already failed
-     if (paymentOrder.status === 'FAILED') {
-          return { status: 'already_processed' };
-     }
-
-     if (paymentOrder.status !== 'CREATED') {
-          return { status: 'invalid_state', currentStatus: paymentOrder.status };
-     }
-
-     const reason = paymentEntity.error_description || paymentEntity.error_reason || 'payment_failed';
-
-     await prisma.paymentOrder.update({
-          where: { id: paymentOrder.id },
-          data: {
-               status: 'FAILED',
-               gatewayPaymentId,
-               failureReason: reason,
-               version: { increment: 1 },
-          },
+const handleRefund = async (event, entity) => {
+     if (!entity?.id) throw new BadRequestError('Missing refund details');
+     return prisma.$transaction(async tx => {
+          const refund = await tx.refund.findUnique({
+               where: { gatewayRefundId: entity.id }, include: { paymentOrder: true },
+          });
+          if (!refund) throw new NotFoundError('Refund not recorded yet');
+          const order = refund.paymentOrder;
+          if (entity.payment_id !== order.gatewayPaymentId || entity.amount !== Math.round(refund.amount * 100)) {
+               throw new ConflictError('Refund does not match order');
+          }
+          if (event === 'refund.created') return { status: refund.status };
+          const status = event === 'refund.processed' ? 'COMPLETED' : 'FAILED';
+          const updated = await tx.refund.updateMany({
+               where: { id: refund.id, status: { in: ['INITIATED', 'PROCESSING'] } },
+               data: { status },
+          });
+          if (!updated.count) return { status: refund.status };
+          const rows = await tx.refund.findMany({ where: { paymentOrderId: order.id } });
+          const total = rows.filter(r => r.status === 'COMPLETED').reduce((sum, r) => sum + Math.round(r.amount * 100), 0);
+          const pending = rows.some(r => ['INITIATED', 'PROCESSING'].includes(r.status));
+          const orderStatus = pending ? 'REFUND_INITIATED' : total >= Math.round(order.amount * 100)
+               ? 'REFUNDED' : total ? 'PARTIALLY_REFUNDED' : 'CAPTURED';
+          await tx.paymentOrder.update({
+               where: { id: order.id }, data: { status: orderStatus, version: { increment: 1 } },
+          });
+          return { status };
      });
-
-     logger.info(`Payment failed: ${paymentOrder.id}`, { reason });
-
-     // Publish PAYMENT_FAILED to Kafka
-     await paymentProducer.publishPaymentFailed(
-          paymentOrder.id,
-          paymentOrder.bookingId,
-          reason
-     ).catch(err => {
-          logger.error('Failed to publish PAYMENT_FAILED', { error: err.message });
-     });
-
-     return { status: 'failed', paymentOrderId: paymentOrder.id };
 };
-
-const handleRefundProcessed = async (paymentOrder, refundEntity) => {
-     if (!refundEntity) return { status: 'ignored', reason: 'no_refund_entity' };
-
-     const gatewayRefundId = refundEntity.id;
-
-     const refund = await prisma.refund.findUnique({
-          where: { gatewayRefundId },
-     });
-
-     if (refund) {
-          await prisma.refund.update({
-               where: { id: refund.id },
-               data: { status: 'COMPLETED' },
-          });
-
-          // Update parent payment order status
-          const allRefunds = await prisma.refund.findMany({
-               where: { paymentOrderId: paymentOrder.id },
-          });
-
-          const totalRefunded = allRefunds
-               .filter(r => r.status === 'COMPLETED' || r.id === refund.id)
-               .reduce((sum, r) => sum + r.amount, 0);
-
-          const newStatus = totalRefunded >= paymentOrder.amount ? 'REFUNDED' : 'PARTIALLY_REFUNDED';
-
-          await prisma.paymentOrder.update({
-               where: { id: paymentOrder.id },
-               data: { status: newStatus, version: { increment: 1 } },
-          });
-
-          logger.info(`Refund processed: ${gatewayRefundId}`, { newStatus });
-     }
-
-     return { status: 'refund_processed', gatewayRefundId };
-};
-
-// ─── Verify and Capture (client-side verification) ───────────────────────────
 
 const verifyAndCapturePayment = async (paymentOrderId, gatewayPaymentId, gatewaySignature) => {
-     if (!paymentOrderId || !gatewayPaymentId || !gatewaySignature) {
-          throw new BadRequestError('paymentOrderId, gatewayPaymentId, and gatewaySignature are required');
-     }
-
-     const paymentOrder = await prisma.paymentOrder.findUnique({
-          where: { id: paymentOrderId },
-     });
-
-     if (!paymentOrder) {
-          throw new NotFoundError('Payment order not found');
-     }
-
-     // Idempotent
-     if (paymentOrder.status === 'CAPTURED') {
-          return {
-               paymentOrderId: paymentOrder.id,
-               status: 'CAPTURED',
-               gatewayPaymentId: paymentOrder.gatewayPaymentId,
-               message: 'Payment already captured',
-          };
-     }
-
-     if (paymentOrder.status !== 'CREATED') {
-          throw new ConflictError(`Payment order is in ${paymentOrder.status} status`);
-     }
-
+     if (!paymentOrderId || !gatewayPaymentId || !gatewaySignature) throw new BadRequestError('Missing payment details');
+     const order = await prisma.paymentOrder.findUnique({ where: { id: paymentOrderId } });
+     if (!order) throw new NotFoundError('Payment order not found');
      const gateway = getGateway();
-
-     // Verify signature
-     const isValid = gateway.verifyPaymentSignature(
-          paymentOrder.gatewayOrderId,
-          gatewayPaymentId,
-          gatewaySignature
-     );
-
-     // Audit log the verification attempt
-     await prisma.paymentAuditLog.create({
-          data: {
-               paymentOrderId: paymentOrder.id,
-               action: isValid ? 'SIGNATURE_VERIFIED' : 'SIGNATURE_VERIFICATION_FAILED',
-               metadata: { gatewayPaymentId, isValid },
-          },
-     });
-
-     if (!isValid) {
-          await prisma.paymentOrder.update({
-               where: { id: paymentOrder.id },
-               data: {
-                    status: 'FAILED',
-                    failureReason: 'signature_verification_failed',
-                    version: { increment: 1 },
-               },
-          });
-
-          // Publish failure
-          await paymentProducer.publishPaymentFailed(
-               paymentOrder.id,
-               paymentOrder.bookingId,
-               'signature_verification_failed'
-          ).catch(err => {
-               logger.error('Failed to publish PAYMENT_FAILED after sig failure', { error: err.message });
-          });
-
-          throw new BadRequestError('Payment signature verification failed', 'INVALID_SIGNATURE');
+     if (!gateway.verifyPaymentSignature(order.gatewayOrderId, gatewayPaymentId, gatewaySignature)) {
+          throw new BadRequestError('Invalid payment signature', 'INVALID_SIGNATURE');
      }
-
-     // Signature valid — capture payment
-     await prisma.paymentOrder.update({
-          where: { id: paymentOrder.id },
-          data: {
-               status: 'CAPTURED',
-               gatewayPaymentId,
-               gatewaySignature,
-               version: { increment: 1 },
-          },
-     });
-
-     await prisma.paymentAuditLog.create({
-          data: {
-               paymentOrderId: paymentOrder.id,
-               action: 'PAYMENT_CAPTURED_VIA_VERIFY',
-               metadata: { gatewayPaymentId },
-          },
-     });
-
-     logger.info(`Payment captured via verify: ${paymentOrder.id}`);
-
-     // Publish PAYMENT_SUCCESS
-     await paymentProducer.publishPaymentSuccess(
-          paymentOrder.id,
-          paymentOrder.bookingId,
-          gatewayPaymentId,
-          paymentOrder.amount
-     ).catch(err => {
-          logger.error('Failed to publish PAYMENT_SUCCESS after verify', { error: err.message });
-     });
-
-     return {
-          paymentOrderId: paymentOrder.id,
-          status: 'CAPTURED',
-          gatewayPaymentId,
-     };
+     if (order.status === 'CAPTURED' && gatewayPaymentId === order.gatewayPaymentId) {
+          return { paymentOrderId, status: 'CAPTURED', gatewayPaymentId };
+     }
+     const { rawResponse } = await gateway.fetchPayment(gatewayPaymentId);
+     if (rawResponse?.id !== gatewayPaymentId) throw new ConflictError('Payment identifier mismatch');
+     return applyPayment(order, rawResponse);
 };
-
-// ─── Initiate Refund ─────────────────────────────────────────────────────────
 
 const initiateRefund = async (paymentOrderId, amount, reason, idempotencyKey) => {
      if (!paymentOrderId || !amount || !idempotencyKey) {
@@ -459,9 +277,10 @@ const initiateRefund = async (paymentOrderId, amount, reason, idempotencyKey) =>
 const getPaymentOrder = async (paymentOrderId) => {
      const paymentOrder = await prisma.paymentOrder.findUnique({
           where: { id: paymentOrderId },
-          include: {
-               auditLogs: { orderBy: { createdAt: 'desc' } },
-               refunds: { orderBy: { createdAt: 'desc' } },
+          select: {
+               id: true, status: true, userId: true, bookingId: true, amount: true, currency: true,
+               gatewayOrderId: true, gatewayPaymentId: true,
+               refunds: { orderBy: { createdAt: 'desc' }, select: { status: true, amount: true } },
           },
      });
 
@@ -469,7 +288,10 @@ const getPaymentOrder = async (paymentOrderId) => {
           throw new NotFoundError('Payment order not found');
      }
 
-     return paymentOrder;
+     return {
+          ...paymentOrder, keyId: config.RAZORPAY_KEY_ID,
+          status: paymentOrder.status === 'CREATED' && paymentOrder.gatewayPaymentId ? 'AUTHORIZED' : paymentOrder.status,
+     };
 };
 
 module.exports = {

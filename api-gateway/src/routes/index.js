@@ -142,6 +142,8 @@ router.get(
 // ===========================
 const bookingServiceProxy = createProxy('bookingService', config.SERVICES.BOOKING_SERVICE_URL);
 
+router.get('/bookings/journeys/:scheduleId', requireAuth, combinedRateLimit(), bookingServiceProxy);
+
 router.post(
      '/bookings/bookings',
      requireAuth,

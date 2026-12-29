@@ -50,11 +50,6 @@ async function cleanExpiredLocks() {
                if (expiredSegmentLocks.length > 0) {
                     logger.info(`Found ${expiredSegmentLocks.length} expired segment lock(s) to clean up`);
 
-                    const segmentIds = expiredSegmentLocks.map(l => l.id);
-                    await prisma.$executeRaw`
-                         DELETE FROM seat_segment_locks WHERE id = ANY(${segmentIds}::text[])
-                    `;
-
                     // Group by scheduleId → Set<seatId> for recomputing SeatInventory
                     const affectedScheduleSeats = new Map();
                     for (const lock of expiredSegmentLocks) {
@@ -68,7 +63,18 @@ async function cleanExpiredLocks() {
                          // Recompute each seat's summary status from remaining segment locks.
                          // This correctly handles all transitions: LOCKED→AVAILABLE, LOCKED→BOOKED, etc.
                          await prisma.$transaction(async (tx) => {
-                              await recomputeSegmentSeatStatuses(tx, scheduleId, [...seatIdSet]);
+                              const seatIds = [...seatIdSet].sort();
+                              await tx.$queryRaw`
+                                   SELECT id FROM seat_inventories WHERE "scheduleId" = ${scheduleId}
+                                   AND "seatId" = ANY(${seatIds}::text[]) ORDER BY "seatId" FOR UPDATE
+                              `;
+                              const deleted = await tx.$queryRaw`
+                                   DELETE FROM seat_segment_locks WHERE "scheduleId" = ${scheduleId}
+                                   AND "seatId" = ANY(${seatIds}::text[]) AND status = 'LOCKED'
+                                   AND "lockExpiresAt" <= NOW() RETURNING "seatId"
+                              `;
+                              const changed = [...new Set(deleted.map(row => row.seatId))];
+                              if (changed.length) await recomputeSegmentSeatStatuses(tx, scheduleId, changed);
                          });
                          await recountAndPublish(scheduleId);
                     }
@@ -115,7 +121,12 @@ async function cleanExpiredLocks() {
                              "lockedAt" = NULL, "lockExpiresAt" = NULL,
                              version = version + 1, "updatedAt" = NOW()
                          WHERE id = ANY(${seatPkIds}::text[])
-                         AND status = 'LOCKED'
+                         AND status = 'LOCKED' AND "lockExpiresAt" <= NOW()
+                         AND NOT EXISTS (
+                              SELECT 1 FROM seat_segment_locks l
+                              WHERE l."scheduleId" = seat_inventories."scheduleId"
+                              AND l."seatId" = seat_inventories."seatId"
+                         )
                     `;
 
                     // Recount from actual seat rows to prevent counter drift

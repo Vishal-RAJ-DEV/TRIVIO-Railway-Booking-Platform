@@ -306,8 +306,29 @@ const getSeats = async (scheduleId, filters = {}) => {
 };
 
 // --- SEGMENT BOOKING: Added fromSeq/toSeq params for segment-aware locking ---
+// Call after locking the seat rows. An occupied seat without segment rows
+// represents a legacy whole-trip reservation, never a free partial journey.
+const checkLockScope = async (tx, scheduleId, seats, fromSeq, toSeq) => {
+     const segmented = fromSeq != null || toSeq != null;
+     if (segmented) {
+          if (!Number.isInteger(fromSeq) || !Number.isInteger(toSeq) || fromSeq >= toSeq ||
+               await tx.routeStop.count({ where: { scheduleId, sequenceNumber: { in: [fromSeq, toSeq] } } }) !== 2) {
+               throw new BadRequestError('Invalid journey segment');
+          }
+     }
+     const locks = await tx.seatSegmentLock.findMany({
+          where: { scheduleId, seatId: { in: seats.map(s => s.seatId) }, status: { in: ['LOCKED', 'BOOKED'] } },
+          select: { seatId: true },
+     });
+     const partial = new Set(locks.map(row => row.seatId));
+     if ((!segmented && partial.size) || (segmented && seats.some(s =>
+          s.status === 'CANCELLED' || (s.status !== 'AVAILABLE' && !partial.has(s.seatId))))) {
+          throw new ConflictError('Seat already reserved for this journey', 'SEATS_UNAVAILABLE');
+     }
+};
+
 const lockSeats = async (scheduleId, seatIds, userId, ttlSeconds, fromSeq, toSeq) => {
-     const ttl = Math.min(Math.max(ttlSeconds || config.LOCK_TTL_SECONDS, 60), 600);
+     const ttl = Math.min(Math.max(ttlSeconds || config.LOCK_TTL_SECONDS, 1), 600);
      const lockExpiresAt = new Date(Date.now() + ttl * 1000);
 
      const result = await retryTransaction(async () => {
@@ -333,6 +354,7 @@ const lockSeats = async (scheduleId, seatIds, userId, ttlSeconds, fromSeq, toSeq
                     throw new NotFoundError(`Seats not found: ${missing.join(', ')}`);
                }
 
+               await checkLockScope(tx, scheduleId, seats, fromSeq, toSeq);
                // --- SEGMENT BOOKING: Check segment-level availability instead of full-journey ---
                if (fromSeq && toSeq) {
                     // Check for overlapping segment locks on any of the requested seats
@@ -480,10 +502,11 @@ const unlockSeats = async (scheduleId, seatIds, userId, fromSeq, toSeq) => {
                     throw new NotFoundError('One or more seats not found');
                }
 
+               await checkLockScope(tx, scheduleId, seats, fromSeq, toSeq);
                // --- SEGMENT BOOKING: Segment-aware unlock ---
                if (fromSeq && toSeq) {
                     // Delete specific segment locks for this user/segment
-                    await tx.$executeRaw`
+                    const deleted = await tx.$executeRaw`
                          DELETE FROM seat_segment_locks
                          WHERE "scheduleId" = ${scheduleId}
                          AND "seatId" = ANY(${seatIds}::text[])
@@ -493,6 +516,7 @@ const unlockSeats = async (scheduleId, seatIds, userId, fromSeq, toSeq) => {
                          AND status = 'LOCKED'
                     `;
 
+                    if (!deleted) throw new ConflictError('No matching hold', 'LOCK_EXPIRED');
                     // Recompute seat statuses + aggregates from actual segment lock state
                     const affectedSeatIds = seats.map(s => s.seatId);
                     await recomputeSegmentSeatStatuses(tx, scheduleId, affectedSeatIds);
@@ -585,6 +609,7 @@ const confirmSeats = async (scheduleId, seatIds, userId, bookingId, fromSeq, toS
                     throw new NotFoundError('One or more seats not found');
                }
 
+               await checkLockScope(tx, scheduleId, seats, fromSeq, toSeq);
                // --- SEGMENT BOOKING: Confirm segment locks if segment params provided ---
                if (fromSeq && toSeq) {
                     // Transition segment lock rows from LOCKED → BOOKED
@@ -598,16 +623,19 @@ const confirmSeats = async (scheduleId, seatIds, userId, bookingId, fromSeq, toS
                          AND "lockedBy" = ${userId}
                          AND "fromSeq" = ${fromSeq}
                          AND "toSeq" = ${toSeq}
-                         AND status = 'LOCKED'
+                         AND status = 'LOCKED' AND "lockExpiresAt" > NOW()
                     `;
 
-                    if (updated === 0) {
+                    if (updated !== seatIds.length) {
                          throw new ConflictError(
                               'Segment lock expired or not found. Please lock seats again.',
                               'LOCK_EXPIRED'
                          );
                     }
                } else {
+                    if (await tx.seatInventory.count({ where: { scheduleId, seatId: { in: seatIds }, lockExpiresAt: { gt: new Date() } } }) !== seatIds.length) {
+                         throw new ConflictError('Seat hold expired', 'LOCK_EXPIRED');
+                    }
                     // Fallback: full-journey confirmation checks
                     const notLocked = seats.filter(s => s.status !== 'LOCKED');
                     if (notLocked.length > 0) {

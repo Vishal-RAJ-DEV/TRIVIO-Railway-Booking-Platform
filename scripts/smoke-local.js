@@ -24,10 +24,22 @@ const check = async () => {
      assertLocal(config.INVENTORY_SERVICE_URL);
      const { inventoryClient } = bookingRequire('./src/services/inventoryClient');
 
-     for (const port of [4000, 4001, 4002, 4003, 4005, 4006, 4007]) {
-          const res = await fetch('http://localhost:' + port + '/health', { signal: AbortSignal.timeout(10000) });
-          assert.equal(res.status, 200, 'Health check on ' + port);
-     }
+     // Cold starts can take longer than a fixed delay, especially after Kafka rebalances.
+     const deadline = Date.now() + 180000;
+     await Promise.all([3000, 4000, 4001, 4002, 4003, 4005, 4006, 4007].map(async port => {
+          const endpoint = port === 3000 ? '/' : '/health';
+          while (Date.now() < deadline) {
+               try {
+                    const res = await fetch('http://localhost:' + port + endpoint, { signal: AbortSignal.timeout(10000) });
+                    await res.body?.cancel();
+                    if (res.ok) return;
+               } catch {
+                    // Retry until the service accepts requests or the deadline expires.
+               }
+               await new Promise(resolve => setTimeout(resolve, 2000));
+          }
+          throw new Error('Local service did not become ready on port ' + port);
+     }));
      console.log('All seven HTTP services healthy');
      let cookie = '';
      const request = async (route, body, expected = 200) => {
@@ -70,6 +82,15 @@ const check = async () => {
           assert.equal((await request('/bookings/bookings')).bookings.length, 0);
           console.log('Login, profile, admin denial and booking history passed');
 
+          const journeyPath = '/bookings/journeys/' + id;
+          const verified = await request(journeyPath + '?from=' + train.from.stationId + '&to=' + train.to.stationId);
+          assert.equal(verified.from.code, 'NDLS');
+          assert.equal(verified.to.code, 'MMCT');
+          assert.ok(Date.parse(verified.arrivalAt) > Date.parse(verified.boardingAt));
+          await request(journeyPath + '?from=' + train.to.stationId + '&to=' + train.from.stationId, null, 400);
+          await request(journeyPath, null, 400);
+          console.log('Journey restoration, reversal and missing stops passed');
+
           const seats = async (from, to) => (await request('/inventory/schedules/' + id + '/seats?fromSeq=' + from + '&toSeq=' + to)).seats;
           const seat = (await seats(1, 8)).find(row => row.status === 'AVAILABLE');
           assert.ok(seat, 'Need one unused seat');
@@ -82,7 +103,26 @@ const check = async () => {
                await inventoryClient.releaseSeats(id, [seat.seatId], userId, 1, 3);
           }
           assert.equal(await state(1, 3), 'AVAILABLE');
-          console.log('Segment hold, overlap, adjacent reuse and release passed');
+          const other = randomUUID();
+          const holds = await Promise.allSettled([
+               inventoryClient.holdSeats(id, [seat.seatId], userId, 120, 1, 3),
+               inventoryClient.holdSeats(id, [seat.seatId], other, 120, 2, 4),
+          ]);
+          try {
+               assert.equal(holds.filter(item => item.status === 'fulfilled').length, 1);
+          } finally {
+               if (holds[0].status === 'fulfilled') await inventoryClient.releaseSeats(id, [seat.seatId], userId, 1, 3);
+               if (holds[1].status === 'fulfilled') await inventoryClient.releaseSeats(id, [seat.seatId], other, 2, 4);
+          }
+          await inventoryClient.holdSeats(id, [seat.seatId], userId, 120);
+          try {
+               await assert.rejects(inventoryClient.holdSeats(id, [seat.seatId], other, 120, 2, 4),
+                    err => err.response?.status === 409);
+          } finally {
+               await inventoryClient.releaseSeats(id, [seat.seatId], userId);
+          }
+          assert.equal(await state(1, 8), 'AVAILABLE');
+          console.log('Segment, concurrent overlap, whole-trip exclusion and release passed');
      } finally {
           try {
                if (cookie) await request('/users/auth/logout', {});
