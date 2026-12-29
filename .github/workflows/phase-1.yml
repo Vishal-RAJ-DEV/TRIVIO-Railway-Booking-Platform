@@ -1,0 +1,25 @@
+name: Railway seed checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  railway:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.21.0'
+      - name: Check backend syntax
+        run: git ls-files -z '*-service/*.js' 'api-gateway/*.js' 'shared/*.js' 'scripts/*.js' | xargs -0 -n 1 node --check
+      - name: Verify railway data
+        run: npm --prefix admin-service test
+      - name: Verify migration files are included
+        run: |
+          for service in admin booking inventory payment user; do
+            test -s "$service-service/prisma/migrations/migration_lock.toml"
+            find "$service-service/prisma/migrations" -name migration.sql -size +0c | grep .
+          done

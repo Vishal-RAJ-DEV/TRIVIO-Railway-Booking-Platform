@@ -23,9 +23,6 @@ const config = {
   REDIS_USER_TTL: Number(process.env.REDIS_USER_TTL || 86400),
 
 
-  MAIL_SEND: process.env.MAIL_SEND,
-  SENDGRID_API_KEY: process.env.SENDGRID_API_KEY,
-
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
 
   INTERNAL_SERVICE_KEY: process.env.INTERNAL_SERVICE_KEY,
@@ -36,11 +33,4 @@ if (!config.GOOGLE_CLIENT_ID) {
   throw new Error("GOOGLE_CLIENT_ID environment variable is required");
 }
 
-if (!config.SENDGRID_API_KEY) {
-  throw new Error('SENDGRID_API_KEY missing');
-}
-
-if (!config.MAIL_SEND) {
-  throw new Error('MAIL_SEND missing');
-}
 module.exports = { config };

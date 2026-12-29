@@ -12,7 +12,13 @@ class EmailConsumer {
                logger.info('Email consumer connected to Kafka');
 
                await consumer.subscribe({
-                    topics: Object.values(KAFKA_TOPICS),
+                    topics: [
+                         KAFKA_TOPICS.OTP_EMAIL,
+                         KAFKA_TOPICS.WELCOME_EMAIL,
+                         KAFKA_TOPICS.BOOKING_CONFIRMED,
+                         KAFKA_TOPICS.BOOKING_FAILED,
+                         KAFKA_TOPICS.BOOKING_CANCELLED,
+                    ],
                     fromBeginning: false
                });
 

@@ -101,6 +101,7 @@ junit.xml
 
 # PostgreSQL dumps
 *.sql
+!/*-service/prisma/migrations/*/migration.sql
 *.dump
 
 # ============ Docker ============
