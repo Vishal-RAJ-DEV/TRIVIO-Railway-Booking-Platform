@@ -12,16 +12,13 @@ module.exports = (err, req, res, next) => {
           });
      }
 
-     console.error("UNHANDLED ERROR:", err);
 
      if(config.NODE_ENV !== "production"){
           logger.error({
                message: err.message,
                stack: err.stack,
                path: req.path,
-               method: req.method,
-               body: req.body,
-               query: req.query
+               method: req.method
           })
      }
      return res.status(500).json({

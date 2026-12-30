@@ -40,6 +40,9 @@ model Booking {
   trainId        String
   trainNumber    String
   trainName      String
+  journey        Json?
+  boardingAt     DateTime?
+  @@index([userId, boardingAt])
   departureDate  DateTime      @db.Date
   status         BookingStatus @default(PENDING)
   totalAmount    Float         @default(0)

@@ -1,6 +1,7 @@
 const { config } = require("../config");
 const {redis} = require("../config/redis");
 const prisma = require('../config/prisma');
+const { NotFoundError } = require('../utils/error');
 const logger = require('../config/logger');
 
 
@@ -20,7 +21,7 @@ const getProfile = async(userId) =>{
           }
      })
      
-     logger.info("Exclude password field from the user");
+     if (!userProfile) throw new NotFoundError('User not found');
      const {password: _password, ...safeUser} = userProfile;
      logger.info("Store user profile in redis for future lookups");
      await redis.set(`user:${userId}`, JSON.stringify(safeUser), 'EX', config.REDIS_USER_TTL);

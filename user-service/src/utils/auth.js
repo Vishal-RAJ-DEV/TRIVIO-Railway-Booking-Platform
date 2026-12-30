@@ -8,16 +8,16 @@ exports.hashToken = (refreshToken) => {
      return crypto.createHash('sha256').update(refreshToken).digest('hex');
 }
 
-exports.generateAccessToken = (userId) => {
+exports.generateAccessToken = (userId, sid) => {
      const payload = {
-          id: userId
+          id: userId, sid
      }
      return jwt.sign(payload, config.JWT_ACCESS_SECRET, { expiresIn: config.ACCESS_TOKEN_EXP })
 }
 
-exports.generateRefreshToken = (userId) => {
+exports.generateRefreshToken = (userId, sid) => {
      const payload = {
-          id: userId,
+          id: userId, sid,
           jti: crypto.randomUUID()
      }
      return jwt.sign(payload, config.JWT_REFRESH_SECRET, { expiresIn: config.REFRESH_TOKEN_EXP })

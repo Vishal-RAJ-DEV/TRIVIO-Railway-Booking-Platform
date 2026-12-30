@@ -34,7 +34,7 @@ const casUpdateBooking = async (bookingId, expectedVersion, data) => {
 const fetchUserForNotification = async (userId) => {
      try {
           const user = await userClient.getUserById(userId);
-          return user ? { email: user.email, firstName: user.firstName } : {};
+          return user ? { email: user.email, firstName: user.firstName, confirmationEmails: user.confirmationEmails } : {};
      } catch (err) {
           logger.warn('Failed to enrich booking event with user details', {
                userId,
@@ -184,6 +184,8 @@ const createBooking = async (userId, scheduleId, seatIds, passengers, idempotenc
                     data: {
                          userId,
                          scheduleId,
+                         journey,
+                         boardingAt: new Date(journey.boardingAt),
                          trainId: availability.trainId,
                          trainNumber: availability.trainNumber,
                          trainName: availability.trainName,
@@ -363,7 +365,7 @@ const handlePaymentSuccess = async (paymentOrderId, gatewayPaymentId, amount) =>
                await bookingProducer.publishBookingConfirmed({
                     bookingId: booking.id,
                     userId: booking.userId,
-                    email: userInfo.email,
+                    email: userInfo.confirmationEmails === false ? undefined : userInfo.email,
                     firstName: userInfo.firstName,
                     scheduleId: booking.scheduleId,
                     trainNumber: booking.trainNumber,
@@ -656,7 +658,12 @@ const getBooking = async (bookingId, userId) => {
           payment.bookingId === booking.id && payment.userId === userId && payment.amount === booking.totalAmount;
      return {
           serverTime: new Date(),
-          journey: attempt?.response?.journey,
+          journey: booking.journey || attempt?.response?.journey,
+          receipt: payment && payment.bookingId === booking.id && payment.userId === userId &&
+               ['CAPTURED', 'REFUND_INITIATED', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(payment.status) ? {
+                    reference: payment.gatewayPaymentId, amount: payment.amount, currency: payment.currency,
+                    refunds: (payment.refunds || []).map(({ amount, status, createdAt }) => ({ amount, status, createdAt })),
+               } : null,
           paymentStatus: payment?.status || (booking.paymentOrderId ? 'UNKNOWN' : null),
           refundStatus: payment?.refunds?.[0]?.status ||
                (payment?.status === 'CAPTURED' && ['EXPIRED', 'FAILED', 'CANCELLED'].includes(booking.status) ? 'REVIEW_REQUIRED' : null),
@@ -700,10 +707,31 @@ const getBooking = async (bookingId, userId) => {
 
 // ─── Get User Bookings ───────────────────────────────────────────────────────
 
-const getUserBookings = async (userId, { status, page = 1, limit = 10 } = {}) => {
+const getUserBookings = async (userId, { status, period, search, page = 1, limit = 10 } = {}) => {
+     if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+          throw new BadRequestError('Invalid booking page');
+     }
      const skip = (page - 1) * limit;
      const where = { userId };
-     if (status) where.status = status.toUpperCase();
+     if (status === 'PENDING') where.status = { in: ['PENDING', 'SEATS_HELD', 'PAYMENT_PENDING', 'CONFIRMING'] };
+     else if (status) {
+          if (!['PAYMENT_PENDING','CONFIRMED','CANCELLED','FAILED','EXPIRED','CANCELLING','SEATS_HELD','CONFIRMING'].includes(status)) {
+               throw new BadRequestError('Invalid status');
+          }
+          where.status = status;
+     }
+     if (period === 'upcoming') where.boardingAt = { gte: new Date() };
+     if (period === 'past') where.boardingAt = { lt: new Date() };
+     if (search) {
+          if (typeof search !== 'string' || search.length > 100) throw new BadRequestError('Invalid search');
+          const contains = search.trim();
+          where.OR = [
+               ...['id', 'trainName', 'trainNumber'].map(key => ({ [key]: { contains, mode: 'insensitive' } })),
+               ...['from', 'to'].flatMap(stop => ['name', 'code'].map(field => ({
+                    journey: { path: [stop, field], string_contains: contains, mode: 'insensitive' },
+               }))),
+          ];
+     }
 
      const [bookings, total] = await Promise.all([
           prisma.booking.findMany({
@@ -712,7 +740,8 @@ const getUserBookings = async (userId, { status, page = 1, limit = 10 } = {}) =>
                     seats: { orderBy: { seatNumber: 'asc' } },
                     passengers: true,
                },
-               orderBy: { createdAt: 'desc' },
+               orderBy: period ? [{ boardingAt: period === 'upcoming' ? 'asc' : 'desc' }, { id: 'asc' }]
+                    : [{ createdAt: 'desc' }, { id: 'asc' }],
                skip,
                take: limit,
           }),
@@ -722,6 +751,7 @@ const getUserBookings = async (userId, { status, page = 1, limit = 10 } = {}) =>
      return {
           bookings: bookings.map(b => ({
                id: b.id,
+               journey: b.journey,
                status: b.status,
                scheduleId: b.scheduleId,
                trainNumber: b.trainNumber,

@@ -56,7 +56,18 @@ router.post(
      userServiceProxy
 );
 
+router.post('/users/auth/forgot-password', endpointRateLimit(5, 3600000), userServiceProxy);
+router.post('/users/auth/reset-password', endpointRateLimit(10, 3600000), userServiceProxy);
+
 // private routes
+router.get('/users/user/passengers', requireAuth, combinedRateLimit(), userServiceProxy);
+router.post('/users/user/passengers', requireAuth, combinedRateLimit(), userServiceProxy);
+router.put('/users/user/passengers/:id', requireAuth, combinedRateLimit(), userServiceProxy);
+router.delete('/users/user/passengers/:id', requireAuth, combinedRateLimit(), userServiceProxy);
+router.get('/users/user/security', requireAuth, combinedRateLimit(), userServiceProxy);
+router.delete('/users/user/sessions/:id', requireAuth, combinedRateLimit(), userServiceProxy);
+router.put('/users/user/password', requireAuth, endpointRateLimit(5, 900000), userServiceProxy);
+
 router.get(
      '/users/user/profile',
      requireAuth,

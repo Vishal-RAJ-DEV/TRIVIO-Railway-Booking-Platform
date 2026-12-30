@@ -45,11 +45,11 @@ class NotificationProducer {
                throw error;
           }
      }
-     async sendOtpEmail(email, otp, ttlMinutes = 5){
+     async sendOtpEmail(email, otp, ttlMinutes = 5, purpose = 'registration'){
           return this.sendMessage(
                KAFKA_TOPICS.OTP_EMAIL,
                `otp-${email}`,
-               {email, otp, ttlMinutes}
+               {email, otp, ttlMinutes, purpose}
           )
      }
 

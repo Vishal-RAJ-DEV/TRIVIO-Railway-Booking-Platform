@@ -1,13 +1,13 @@
 const { ConflictError, BadRequestError, ForbiddenError, UnauthorizedError } = require("../utils/error")
 const {generateAndStoreOtp, verifyOtp} = require('../utils/otp');
-const {generateAccessToken, generateRefreshToken, verifyRefreshToken} = require('../utils/auth');
+const sessions = require('./session.service');
 const notificationProducer = require('../kafka/producer/notification.producer')
 const bcrypt = require('bcrypt');
 const prisma = require('../config/prisma');
 const {redis} = require('../config/redis');
 const { config } = require("../config");
 const logger = require('../config/logger');
-const jwt = require('jsonwebtoken');
+
 const {OAuth2Client} = require("google-auth-library");
 const client = new OAuth2Client(config.GOOGLE_CLIENT_ID);
 
@@ -66,33 +66,14 @@ const login = async(email, password, deviceId) =>{
      if(!doesPasswordMatch){
           throw new UnauthorizedError("Invalid email or password", "INVALID_CREDENTIALS");
      }
-     const accessToken = generateAccessToken(existingUser.id);
-     const refreshToken = generateRefreshToken(existingUser.id);
-     const {jti} = jwt.decode(refreshToken);
-     await redis.set(`refresh:${existingUser.id}:${deviceId}`, jti, 'EX', config.REFRESH_TOKEN_EXP_SEC);
+     const { accessToken, refreshToken } = await sessions.start(existingUser.id, deviceId);
      const {password: _password, ...safeUser} = existingUser;
      await redis.set(`user:${existingUser.id}`, JSON.stringify(safeUser), 'EX', config.REDIS_USER_TTL);
      return {accessToken, refreshToken, loggedInUser: safeUser};
 }
 
 
-const rotateRefreshToken = async(refreshToken, deviceId) =>{
-     const payload = verifyRefreshToken(refreshToken);
-     const {id: userId, jti} = payload;
-     const storedJti = await redis.get(`refresh:${userId}:${deviceId}`);
-     if(!storedJti){
-          throw new ForbiddenError("Session Expired", "Login AGAIN")
-     }
-     if(storedJti !== jti){
-          await redis.del(`refresh:${userId}:${deviceId}`);
-          throw new ForbiddenError("Refresh token reused", "LOGIN AGAIN")
-     }
-     const newAccessToken = generateAccessToken(payload.id);
-     const newRefreshToken = generateRefreshToken(payload.id);
-     const {jti: newJti} = jwt.decode(newRefreshToken);
-     await redis.set(`refresh:${payload.id}:${deviceId}`, newJti, 'EX', config.REFRESH_TOKEN_EXP_SEC);
-     return {newAccessToken, newRefreshToken};
-}
+const rotateRefreshToken = sessions.rotate;
 
 const verifyGoogleIdToken = async (idToken, deviceId) => {
      let payload;
@@ -201,25 +182,12 @@ const verifyGoogleIdToken = async (idToken, deviceId) => {
           throw error;
      }
 
-     const accessToken = generateAccessToken(user.id);
-     const refreshToken = generateRefreshToken(user.id);
-     const { jti } = jwt.decode(refreshToken);
-     await redis.set(`refresh:${user.id}:${deviceId}`, jti, 'EX', config.REFRESH_TOKEN_EXP_SEC);
+     const { accessToken, refreshToken } = await sessions.start(user.id, deviceId);
      const { password: _password, AuthProviders: _authProviders, ...safeUser } = user;
      await redis.set(`user:${user.id}`, JSON.stringify(safeUser), 'EX', config.REDIS_USER_TTL);
      return { accessToken, refreshToken, loggedInUser: safeUser };
 };
 
-const revokeRefreshToken = async (refreshToken, deviceId) => {
-     const payload = verifyRefreshToken(refreshToken);
-     if (!payload?.id || !payload?.jti) return false;
-
-     const key = "refresh:" + payload.id + ":" + deviceId;
-     const storedJti = await redis.get(key);
-     if (storedJti !== payload.jti) return false;
-
-     await redis.del(key);
-     return true;
-};
+const revokeRefreshToken = sessions.logout;
 
 module.exports = {sendOTP, verifyOTP, login, rotateRefreshToken, revokeRefreshToken, verifyGoogleIdToken}

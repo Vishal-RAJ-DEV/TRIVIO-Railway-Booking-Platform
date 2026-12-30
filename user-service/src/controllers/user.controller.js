@@ -1,7 +1,7 @@
 const asyncHandler = require("../utils/asyncHandler");
 const { BadRequestError, NotFoundError } = require("../utils/error");
 const userService = require('../services/user.service');
-const logger = require("../config/logger");
+const account = require('../services/account.service');
 
 
 exports.getProfile = asyncHandler(async(req, res) =>{
@@ -21,11 +21,12 @@ exports.getProfile = asyncHandler(async(req, res) =>{
 })
 
 exports.updateProfile = asyncHandler(async(req, res) =>{
-     // TODO TASK FOR YOU
+     const user = await account.updateProfile(req.user.id, req.body || {});
+     res.json({ success: true, data: { user } });
 })
 
 exports.deleteProfile = asyncHandler(async(req, res) =>{
-     // TODO TASK FOR YOU
+     res.status(405).json({ success: false, message: 'Account closure is unavailable' });
 })
 
 exports.getUserInternal = asyncHandler(async(req, res) =>{
@@ -46,6 +47,7 @@ exports.getUserInternal = asyncHandler(async(req, res) =>{
                firstName: user.firstName,
                lastName: user.lastName,
                email: user.email,
+               confirmationEmails: user.confirmationEmails,
           }
      });
 })

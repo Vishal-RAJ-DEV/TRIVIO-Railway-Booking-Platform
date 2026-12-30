@@ -30,10 +30,10 @@ exports.getBooking = asyncHandler(async (req, res) => {
 
 exports.getUserBookings = asyncHandler(async (req, res) => {
      const userId = req.user.id;
-     const { status, page, limit } = req.query;
+     const { status, page, limit, period, search } = req.query;
 
      const result = await bookingService.getUserBookings(userId, {
-          status,
+          status, period, search,
           page: page ? parseInt(page, 10) : 1,
           limit: limit ? parseInt(limit, 10) : 10,
      });

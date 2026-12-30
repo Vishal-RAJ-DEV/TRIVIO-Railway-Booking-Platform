@@ -1,5 +1,5 @@
 const {config} = require('../config');
-function getOtpTemplate(otp, ttlMinutes) {
+function getOtpTemplate(otp, ttlMinutes, purpose = 'registration') {
   return `
     <div style="
       font-family: Arial, sans-serif; 
@@ -20,8 +20,9 @@ function getOtpTemplate(otp, ttlMinutes) {
       </p>
 
       <p style="font-size: 16px; color: #333;">
-        Welcome to your account.<br/>
-        Use the verification code below to complete your sign up:
+        ${purpose === 'reset'
+          ? 'Use this code to reset your TRIVIO password. Never share it with anyone.'
+          : 'Use this code to finish creating your TRIVIO account.'}
       </p>
 
       <div style="text-align: center; margin: 30px 0;">

@@ -70,7 +70,7 @@ class EmailConsumer {
                throw new Error('Missing required fields: email or otp');
           }
 
-          await emailService.sendOtpEmail(email, otp, ttlMinutes || 5);
+          await emailService.sendOtpEmail(email, otp, ttlMinutes || 5, data.purpose);
           logger.info(`OTP email sent to ${email}`);
      }
 

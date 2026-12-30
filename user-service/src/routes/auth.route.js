@@ -9,4 +9,8 @@ router.post('/refresh', rotateRefreshToken);
 router.post('/google-auth', verifyGoogleIdToken);
 router.post('/logout', logout);
 
+const account = require('../controllers/account.controller');
+router.post('/forgot-password', account.requestReset);
+router.post('/reset-password', account.resetPassword);
+
 module.exports = router;

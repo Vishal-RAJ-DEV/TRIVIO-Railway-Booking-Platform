@@ -23,7 +23,22 @@ model User {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  AuthProviders AuthProvider[]
+  AuthProviders      AuthProvider[]
+  passengers         SavedPassenger[]
+  preferredBerth     String?
+  language           String           @default("en")
+  confirmationEmails Boolean          @default(true)
+}
+
+model SavedPassenger {
+  id     String @id @default(uuid())
+  userId String
+  name   String
+  age    Int
+  gender String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model AuthProvider {

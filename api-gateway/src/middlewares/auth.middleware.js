@@ -1,3 +1,4 @@
+const { redis } = require('../config/redis');
 const jwt = require('jsonwebtoken');
 const { config } = require('../config');
 const { UnauthorizedError } = require('../utils/error');
@@ -8,7 +9,7 @@ const logger = require('../config/logger');
  * This is going to be our authentication mechanism which will authenticate user
  * Extracts user ID and attaches it to request headers for downstream services
  */
-function requireAuth(req, res, next) {
+async function requireAuth(req, res, next) {
      try {
           let accessToken;
 
@@ -30,7 +31,7 @@ function requireAuth(req, res, next) {
           // Verify access token
           const payload = jwt.verify(accessToken, config.JWT_ACCESS_SECRET);
 
-          if (!payload.id) {
+          if (!payload.id || !payload.sid || !await redis.hexists('sessions:' + payload.id, payload.sid)) {
                throw new UnauthorizedError('Invalid token payload');
           }
 

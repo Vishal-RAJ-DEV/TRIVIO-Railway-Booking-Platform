@@ -23,6 +23,22 @@ test('local booking, duplicate submission, confirmation, cancellation and releas
 
      const key = randomUUID();
      const userId = randomUUID();
+     const users = require('dotenv').parse(require('fs').readFileSync('../user-service/.env'));
+     const url = new URL(users.DATABASE_URL);
+     assert.ok(['localhost', '127.0.0.1'].includes(url.hostname));
+     assert.equal(url.pathname, '/user_service_database');
+     const db = new (require('pg').Client)({ connectionString: users.DATABASE_URL });
+     await db.connect();
+     t.after(async () => {
+          try { await db.query('DELETE FROM "User" WHERE id=$1', [userId]); }
+          finally { await db.end(); }
+     });
+     await db.query('INSERT INTO "User" (id, "firstName", "lastName", email, "updatedAt") VALUES ($1,$2,$3,$4,NOW())',
+          [userId, 'Test', 'Passenger', userId + '@example.invalid']);
+     const savedId = randomUUID();
+     await db.query('INSERT INTO "SavedPassenger" (id, "userId", name, age, gender) VALUES ($1,$2,$3,$4,$5)',
+          [savedId, userId, 'Local Test', 30, 'OTHER']);
+     const saved = (await db.query('SELECT name, age, gender FROM "SavedPassenger" WHERE id=$1', [savedId])).rows[0];
      const paymentOrderId = randomUUID();
      t.after(async () => {
           try {
@@ -66,7 +82,7 @@ test('local booking, duplicate submission, confirmation, cancellation and releas
      const seat = (await getSeats()).find(row => row.status === 'AVAILABLE');
      assert.ok(seat);
      const submit = () => service.createBooking(userId, scheduleId, [seat.seatId],
-          [{ name: 'Local Test', age: 30, gender: 'OTHER' }], key,
+          [saved], key,
           from.stationId, to.stationId, from.sequenceNumber, to.sequenceNumber);
      const result = await submit();
      assert.equal(result.status, 'PAYMENT_PENDING');
@@ -94,7 +110,15 @@ test('local booking, duplicate submission, confirmation, cancellation and releas
      const paymentId = randomUUID();
      await service.handlePaymentSuccess(paymentOrderId, paymentId, seat.price);
      await service.handlePaymentSuccess(paymentOrderId, paymentId, seat.price);
-     assert.equal((await service.getBooking(result.bookingId, userId)).status, 'CONFIRMED');
+     await db.query('UPDATE "SavedPassenger" SET name=$1 WHERE id=$2', ['Edited Name', savedId]);
+     const issued = await service.getBooking(result.bookingId, userId);
+     assert.equal(issued.status, 'CONFIRMED');
+     assert.equal(issued.passengers[0].name, 'Local Test');
+     assert.equal(issued.passengers[0].seatId, seat.seatId);
+     await assert.rejects(service.getBooking(result.bookingId, randomUUID()), /not found/i);
+     const history = await service.getUserBookings(userId, { period: 'upcoming', search: 'jp', status: 'CONFIRMED' });
+     assert.equal(history.bookings[0].journey.from.code, 'JP');
+     assert.equal((await service.getUserBookings(userId, { period: 'past' })).pagination.total, 0);
      assert.equal(producer.sendMessage.mock.callCount(), 1);
      const confirmation = producer.sendMessage.mock.calls[0].arguments[2];
      assert.equal(confirmation.fromStationName, from.name);

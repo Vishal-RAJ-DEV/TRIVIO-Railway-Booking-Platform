@@ -22,7 +22,7 @@ test('Google sign-in, account linking and session recovery with local PostgreSQL
           try {
                const users = await prisma.user.findMany({ where: { email: { in: emails } } });
                for (const user of users) {
-                    await redis.del('refresh:' + user.id + ':' + device, 'user:' + user.id);
+                    await redis.del('sessions:' + user.id, 'user:' + user.id);
                     await prisma.user.delete({ where: { id: user.id } });
                }
           } finally {

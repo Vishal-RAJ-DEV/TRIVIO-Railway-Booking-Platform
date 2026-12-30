@@ -40,11 +40,12 @@ async function generateAndStoreOtp(meta){
      return {otp, otpSessionId};
 }
 
-async function verifyOtp(otp, otpSessionId){
+async function verifyOtp(otp, otpSessionId, purpose = 'registration'){
      const rawData = await redis.get(`otp:session:${otpSessionId}`);
      if(!rawData) return null;
 
      const {hashedOtp: storedOtp, meta} = JSON.parse(rawData);
+     if ((meta.purpose || 'registration') !== purpose) return null;
      const attemptsKey = `otp:attempts:${meta.email}`;
      const attemptsCount = parseInt(await redis.get(attemptsKey) || '0', 10);
      if(attemptsCount >= ATTEMPT_MAX){
@@ -54,7 +55,8 @@ async function verifyOtp(otp, otpSessionId){
      if(crypto.timingSafeEqual(
           Buffer.from(hashedOtp, 'hex'),
           Buffer.from(storedOtp, 'hex'))){
-               await redis.del(`otp:session:${otpSessionId}`, attemptsKey);
+               if (!await redis.del(`otp:session:${otpSessionId}`)) return null;
+               await redis.del(attemptsKey);
                await redis.del(`otp:rate:${meta.email}`);
                return meta;
      }else{

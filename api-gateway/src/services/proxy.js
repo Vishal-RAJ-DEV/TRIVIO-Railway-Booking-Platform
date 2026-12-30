@@ -115,7 +115,6 @@ async function forwardRequest(serviceUrl, path, method, data, headers, circuitBr
      }
 
      logger.debug(`Forwarding ${method} ${url}`, {
-          headers: requestConfig.headers,
           hasData: !!data,
           timeout: config.SERVICE_TIMEOUT_MS,
      });

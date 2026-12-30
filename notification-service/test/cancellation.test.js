@@ -1,6 +1,11 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { getBookingCancelledTemplate } = require('../src/templates');
+const { getBookingCancelledTemplate, getOtpTemplate } = require('../src/templates');
+
+test('recovery codes have distinct instructions', () => {
+     assert.match(getOtpTemplate('123456', 5, 'reset'), /reset your TRIVIO password/);
+     assert.doesNotMatch(getOtpTemplate('123456', 5), /reset your TRIVIO password/);
+});
 
 test('cancellation email distinguishes an unresolved refund from an unpaid booking', () => {
      const data = { bookingId: 'test', firstName: 'Test', reason: 'user_cancelled', refundAmount: 0 };

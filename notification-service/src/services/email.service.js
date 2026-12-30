@@ -43,12 +43,12 @@ class EmailService {
           }
      }
 
-     async sendOtpEmail(email, otp, ttlMinutes) {
+     async sendOtpEmail(email, otp, ttlMinutes, purpose) {
           const msg = {
                to: email,
                from: this.from,
-               subject: 'Your verification code',
-               html: getOtpTemplate(otp, ttlMinutes),
+               subject: purpose === 'reset' ? 'Reset your TRIVIO password' : 'Your verification code',
+               html: getOtpTemplate(otp, ttlMinutes, purpose),
           };
 
           return this.sendWithRetry(msg);
