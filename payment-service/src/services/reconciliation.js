@@ -21,7 +21,14 @@ async function reconcileOrder(order, gateway) {
      const captures = payments.filter(item => item.status === 'captured');
      if (captures.length > 1) throw new Error('Multiple captures require review');
      const entity = captures[0] || payments.find(item => item.status === 'authorized');
-     if (entity) await applyPayment(order, entity);
+     if (entity) return applyPayment(order, entity);
+
+     // Only a failure of the previously authorized attempt closes the pending order.
+     // An unrelated failed attempt may still be followed by a successful checkout.
+     if (order.status === 'CREATED' && order.gatewayPaymentId) {
+          const failed = payments.find(item => item.id === order.gatewayPaymentId && item.status === 'failed');
+          if (failed) return applyPayment(order, failed);
+     }
 }
 
 let running = false;

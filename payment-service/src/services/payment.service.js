@@ -126,6 +126,10 @@ const applyPayment = async (order, entity) => {
           });
           return { status: 'AUTHORIZED' };
      }
+     if (entity.status === 'failed' && order.gatewayPaymentId === entity.id && order.status === 'CREATED') {
+          const changed = await recordOutcome(order, 'FAILED', entity.id, entity.error_description || 'payment_failed');
+          if (changed) return { paymentOrderId: order.id, status: 'FAILED' };
+     }
      if (entity.status !== 'captured') throw new ConflictError('Payment capture pending');
      const changed = await recordOutcome(order, 'CAPTURED', entity.id);
      if (!changed) {

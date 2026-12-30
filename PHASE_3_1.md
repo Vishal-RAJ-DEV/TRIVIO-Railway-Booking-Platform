@@ -21,9 +21,15 @@ The launcher checks local service files before starting processes. The optional 
 ## Verified locally
 
 - The Google account could load the admin workspace and seeded train records. The smoke test denied access to a regular account.
-- Registration verified a disposable alias with an in-memory OTP and removed the account. SendGrid accepted the OTP, welcome and two synthetic booking messages through Kafka. The browser cancellation also produced an accepted email. Inbox placement was not checked.
+- Registration verified a disposable alias with an in-memory OTP and removed the account. The recipient confirmed delivery of all four messages covering OTP, welcome, booking and cancellation. The browser cancellation also produced an accepted email.
 - The provider accepted a test order and returned its payment list. The frontend held a berth for train 12952, resumed Razorpay Test Mode and cancelled the unpaid booking. The seat returned to available with zero segment locks. The cancelled journey remains in history.
 - Local signed probes passed through the gateway. Altered and unsigned requests failed. The temporary relay test used loopback and checked path, size, content type and signature restrictions. Provider capture, refund and external callback delivery remain unverified.
+
+## Recovery without public callbacks
+
+The paired UI commit `810f928` releases a stalled checkout script after 20 seconds and lets the customer retry. The booking service checks the hold again before opening the payment form. When payment reconciliation is enabled, the payment worker polls Razorpay for unresolved orders and refunds. An authorized payment that subsequently fails can now be resolved by polling. The order ID, payment ID, currency and amount must match. A failure from another attempt cannot close the authorized order.
+
+Automated tests use simulated provider responses for failure after authorization, capture after failure, multiple captures requiring review, mismatched refund IDs and repeated refund processing. Run `node --test payment-service/test/*.test.js` and `npm.cmd --prefix tmp/trivio/frontend test` to repeat them.
 
 ## Outstanding provider checks
 

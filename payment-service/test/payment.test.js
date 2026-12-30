@@ -47,7 +47,7 @@ test('authorization, capture, broker retry, duplicate callback and refunds', asy
      for (const [file, exports] of [
           ['../src/config/prisma', db],
           ['../src/services/gateways/gateway.factory', { getGateway: () => provider }],
-          ['../src/kafka/producer/payment.producer', { publishPaymentSuccess: send }],
+          ['../src/kafka/producer/payment.producer', { publishPaymentSuccess: send, publishPaymentFailed: async () => {} }],
      ]) {
           const id = require.resolve(file);
           require.cache[id] = { id, loaded: true, exports };
@@ -97,4 +97,40 @@ test('authorization, capture, broker retry, duplicate callback and refunds', asy
      assert.equal(refund.status, 'FAILED');
      assert.equal(order.status, 'CAPTURED');
      assert.ok(events.some(row => row.action === 'REFUND_FAILED'));
+
+     order.status = 'CREATED';
+     const failed = { ...entity, status: 'failed', id: 'different' };
+     gateway.fetchOrderPayments = async () => [failed];
+     await reconcileOrder(order, gateway);
+     assert.equal(order.status, 'CREATED');
+     failed.id = entity.id;
+     failed.amount = 1;
+     await assert.rejects(reconcileOrder(order, gateway), /match order/);
+     failed.amount = entity.amount;
+     await reconcileOrder(order, gateway);
+     await reconcileOrder(order, gateway);
+     assert.equal(order.status, 'FAILED');
+     assert.equal(events.filter(row => row.metadata?.status === 'FAILED').length, 1);
+     await delay(0);
+
+     gateway.fetchOrderPayments = async () => [entity, { ...entity, id: 'second-capture' }];
+     await assert.rejects(reconcileOrder(order, gateway), /Multiple captures/);
+     assert.equal(order.status, 'FAILED');
+     gateway.fetchOrderPayments = async () => [failed, entity];
+     await reconcileOrder(order, gateway);
+     assert.equal(order.status, 'CAPTURED');
+     await delay(0);
+
+     order.status = 'REFUND_INITIATED';
+     refund.status = 'PROCESSING';
+     const processed = { ...payload.refund.entity, status: 'processed', id: 'unrelated' };
+     gateway.fetchRefund = async () => ({ rawResponse: processed });
+     const refundOrder = { ...order, refunds: [refund] };
+     await assert.rejects(reconcileOrder(refundOrder, gateway), /identifier mismatch/);
+     assert.equal(refund.status, 'PROCESSING');
+     processed.id = refund.gatewayRefundId;
+     await reconcileOrder(refundOrder, gateway);
+     await reconcileOrder(refundOrder, gateway);
+     assert.equal(refund.status, 'COMPLETED');
+     assert.equal(order.status, 'REFUNDED');
 });
