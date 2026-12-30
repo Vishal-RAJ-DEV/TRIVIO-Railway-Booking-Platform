@@ -15,6 +15,7 @@ function check(read, integrations) {
           const value = env[service][key];
           if (!value || (expected !== undefined && value !== expected)) errors.push(service + '/' + key);
      };
+     requireValue('api-gateway', 'INTERNAL_SERVICE_KEY', env['user-service'].INTERNAL_SERVICE_KEY);
      for (const [service, port] of Object.entries(ports)) {
           requireValue(service, 'PORT', String(port));
           if (service === 'api-gateway') continue;

@@ -65,6 +65,10 @@ class RazorpayGateway extends BaseGateway {
           return result.items;
      }
 
+     async listPaymentRefunds(paymentId) {
+          return this.client.payments.fetchMultipleRefund(paymentId);
+     }
+
      async fetchPayment(paymentId) {
           const payment = await this.client.payments.fetch(paymentId);
 

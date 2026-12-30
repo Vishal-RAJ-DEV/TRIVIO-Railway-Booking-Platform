@@ -111,3 +111,19 @@ enum ScheduleStatus {
   ACTIVE
   CANCELLED
 }
+
+model StaffAction {
+  id         String   @id @default(uuid())
+  actorId    String
+  role       String
+  action     String
+  target     String
+  reason     String
+  outcome    String   @default("PENDING")
+  statusCode Int?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([createdAt])
+  @@index([target, createdAt])
+}

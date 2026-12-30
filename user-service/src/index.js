@@ -23,6 +23,7 @@ app.use(helmet({
 app.use(reqLogger);
 app.use(express.json());
 app.use(cookieParser());
+app.use('/staff', require('./routes/staff.route'));
 app.use("/auth", authRoutes);
 app.use("/user", userRoutes);
 

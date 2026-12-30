@@ -50,6 +50,7 @@ app.get('/health', (req, res) => {
 });
 
 // API Routes - All protected by auth middleware
+app.use('/staff', require('./routes/staff.route'));
 app.use("/stations", stationRoutes);
 app.use("/trains", trainRoutes);
 app.use("/schedules", scheduleRoutes);

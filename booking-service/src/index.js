@@ -55,6 +55,7 @@ app.get('/health', async (req, res) => {
 });
 
 // API Routes
+app.use('/staff', require('./routes/staff.route'));
 app.use(bookingRoutes);
 
 // Error handler (must be last)

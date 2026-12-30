@@ -106,10 +106,11 @@ const cancelSchedule = async (scheduleId) => {
      const schedule = await prisma.schedule.findUnique({ where: { id: scheduleId } });
      if (!schedule) throw new NotFoundError('Schedule not found');
 
-     const updated = await prisma.schedule.update({
-          where: { id: scheduleId },
+     const [updated] = await prisma.schedule.updateManyAndReturn({
+          where: { id: scheduleId, status: 'ACTIVE' },
           data: { status: 'CANCELLED' },
      });
+     if (!updated) throw new ConflictError('Schedule is already cancelled');
 
      await adminProducer.publishScheduleCancelled(updated);
      return updated;

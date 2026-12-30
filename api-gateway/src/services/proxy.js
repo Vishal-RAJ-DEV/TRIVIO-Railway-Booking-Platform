@@ -101,7 +101,7 @@ async function forwardRequest(serviceUrl, path, method, data, headers, circuitBr
           // Important: Don't validate status, let service response through
           validateStatus: () => true,
           // Set max redirects
-          maxRedirects: 5,
+          maxRedirects: 0,
      };
 
      // Add data based on method
@@ -196,7 +196,8 @@ function createProxy(serviceName, serviceUrl) {
                     servicePath + (req.url.includes('?') ? req.url.substring(req.url.indexOf('?')) : ''),
                     req.method,
                     req.body,
-                    req.headers,
+                    { ...req.headers, 'x-gateway-key': serviceName === 'bookingService' ? config.INTERNAL_SERVICE_KEY : undefined,
+                         'x-internal-service-key': undefined },
                     circuitBreaker
                );
 

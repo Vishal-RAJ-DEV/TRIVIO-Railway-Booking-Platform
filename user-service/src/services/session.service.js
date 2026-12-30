@@ -3,7 +3,8 @@ const jwt = require('jsonwebtoken');
 const { redis } = require('../config/redis');
 const { config } = require('../config');
 const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = require('../utils/auth');
-const { UnauthorizedError } = require('../utils/error');
+const prisma = require('../config/prisma');
+const { UnauthorizedError, ForbiddenError } = require('../utils/error');
 
 const key = id => 'sessions:' + id;
 const expired = () => new UnauthorizedError('Please sign in again', 'SESSION_EXPIRED');
@@ -13,7 +14,14 @@ async function start(userId, deviceId) {
      const refreshToken = generateRefreshToken(userId, sid);
      const { jti, exp } = jwt.decode(refreshToken);
      const record = JSON.stringify({ jti, exp, deviceId, startedAt: Date.now() });
-     await redis.multi().hset(key(userId), sid, record).expire(key(userId), config.REFRESH_TOKEN_EXP_SEC).exec();
+     // Serialize session creation with account suspension and role changes.
+     await prisma.$transaction(async tx => {
+          const [user] = await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+          if (!user) throw expired();
+          const access = await tx.accountAccess.findUnique({ where: { userId } });
+          if (access?.suspended) throw new ForbiddenError('Account suspended', 'ACCOUNT_SUSPENDED');
+          await redis.multi().hset(key(userId), sid, record).expire(key(userId), config.REFRESH_TOKEN_EXP_SEC).exec();
+     });
      return { accessToken: generateAccessToken(userId, sid), refreshToken };
 }
 
