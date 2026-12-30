@@ -69,6 +69,9 @@ const startServer = async () => {
           });
 
           const { flushEvents } = require('./services/paymentEvents');
+          const { reconcilePayments } = require('./services/reconciliation');
+          const reconciliationTimer = process.env.PAYMENT_RECONCILIATION === 'true'
+               ? setInterval(reconcilePayments, 60000) : null;
           void flushEvents();
           const deliveryTimer = setInterval(flushEvents, 10000);
 
@@ -76,6 +79,7 @@ const startServer = async () => {
           const shutdown = async () => {
                logger.info('Shutting down gracefully...');
                clearInterval(deliveryTimer);
+               clearInterval(reconciliationTimer);
                server.close(async () => {
                     await disconnectProducer();
                     logger.info('Server closed');

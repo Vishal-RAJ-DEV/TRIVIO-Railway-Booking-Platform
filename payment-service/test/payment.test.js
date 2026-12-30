@@ -14,7 +14,7 @@ test('authorization, capture, broker retry, duplicate callback and refunds', asy
           paymentOrder: {
                findUnique: async () => ({ ...order, refunds: [refund] }),
                updateMany: async ({ where, data }) => {
-                    if (order.status !== where.status) return { count: 0 };
+                    if (!(where.status.in || [where.status]).includes(order.status)) return { count: 0 };
                     Object.assign(order, data);
                     return { count: 1 };
                },
@@ -80,4 +80,21 @@ test('authorization, capture, broker retry, duplicate callback and refunds', asy
      refund.status = 'INITIATED';
      assert.equal((await webhook('refund.processed', payload)).status, 'COMPLETED');
      assert.equal(order.status, 'REFUNDED');
+
+     const { reconcileOrder } = require('../src/services/reconciliation');
+     const gateway = {
+          fetchOrderPayments: async () => [entity],
+          fetchRefund: async () => ({ rawResponse: { ...payload.refund.entity, status: 'failed' } }),
+     };
+     order.status = 'FAILED';
+     await reconcileOrder(order, gateway);
+     await reconcileOrder(order, gateway);
+     assert.equal(order.status, 'CAPTURED');
+     assert.equal(events.filter(row => row.metadata?.status === 'CAPTURED').length, 2);
+     Object.assign(refund, { status: 'INITIATED', gatewayRefundId: 'ref' });
+     order.status = 'REFUND_INITIATED';
+     await reconcileOrder({ ...order, refunds: [refund] }, gateway);
+     assert.equal(refund.status, 'FAILED');
+     assert.equal(order.status, 'CAPTURED');
+     assert.ok(events.some(row => row.action === 'REFUND_FAILED'));
 });

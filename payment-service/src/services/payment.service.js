@@ -163,6 +163,9 @@ const handleRefund = async (event, entity) => {
           await tx.paymentOrder.update({
                where: { id: order.id }, data: { status: orderStatus, version: { increment: 1 } },
           });
+          await tx.paymentAuditLog.create({
+               data: { paymentOrderId: order.id, action: 'REFUND_' + status, metadata: { refundId: refund.id } },
+          });
           return { status };
      });
 };
@@ -295,6 +298,8 @@ const getPaymentOrder = async (paymentOrderId) => {
 };
 
 module.exports = {
+     applyPayment,
+     handleRefund,
      createPaymentOrder,
      handleWebhook,
      verifyAndCapturePayment,

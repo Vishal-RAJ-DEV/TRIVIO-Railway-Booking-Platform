@@ -845,7 +845,36 @@ const recountAndPublish = async (scheduleId) => {
      return { available, locked, booked };
 };
 
+// One snapshot for the entire date strip. Only aggregate prices and counts
+// leave inventory. Occupied legacy seats without segment rows block every leg.
+const getSegmentSummaries = async (scheduleIds, from, to) => {
+     return prisma.$queryRaw`
+          SELECT i."scheduleId", i.status, s."seatType",
+                 COUNT(*) FILTER (WHERE free.available)::int AS available,
+                 MIN(s.price) FILTER (WHERE free.available) AS "minFare"
+          FROM schedule_inventories i
+          JOIN route_stops a ON a."scheduleId" = i."scheduleId" AND a."stationCode" = ${from}
+          JOIN route_stops b ON b."scheduleId" = i."scheduleId" AND b."stationCode" = ${to}
+          JOIN seat_inventories s ON s."scheduleId" = i."scheduleId"
+          CROSS JOIN LATERAL (
+               SELECT COUNT(*) AS total, BOOL_OR(l."fromSeq" < b."sequenceNumber"
+                    AND l."toSeq" > a."sequenceNumber") AS overlaps_leg
+               FROM seat_segment_locks l
+               WHERE l."scheduleId" = i."scheduleId" AND l."seatId" = s."seatId"
+                    AND l.status IN ('LOCKED', 'BOOKED')
+          ) locks
+          CROSS JOIN LATERAL (
+               SELECT i.status = 'ACTIVE' AND s.status <> 'CANCELLED'
+                    AND CASE WHEN locks.total = 0 THEN s.status = 'AVAILABLE'
+                             ELSE NOT locks.overlaps_leg END AS available
+          ) free
+          WHERE i."scheduleId" = ANY(${scheduleIds}::text[]) AND a."sequenceNumber" < b."sequenceNumber"
+          GROUP BY i."scheduleId", i.status, s."seatType"
+     `;
+};
+
 module.exports = {
+     getSegmentSummaries,
      initializeInventory,
      cancelScheduleInventory,
      getAvailability,

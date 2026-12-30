@@ -381,7 +381,36 @@ const getAllTrains = async () => {
      return result.hits.hits.map((h) => h._source);
 };
 
+const { config } = require('../config');
+const { criteria, departures, summarize } = require('./departures');
+
+const getDepartures = async (from, to, date) => {
+     const query = criteria(from, to, date);
+     const filter = [query.from, query.to].map(code => ({
+          nested: { path: 'route', query: { term: { 'route.stationCode': code } } },
+     }));
+     const result = await esClient.search({ index: TRAIN_INDEX, query: { bool: { filter } }, size: 50 });
+     const trips = result.hits.hits.flatMap(hit => departures(hit._source, query));
+     const rows = [];
+     const ids = trips.map(trip => trip.schedule.scheduleId);
+     for (let i = 0; i < ids.length; i += 350) {
+          try {
+               const response = await fetch(config.INVENTORY_SERVICE_URL + '/schedules/segments', {
+                    method: 'POST', signal: AbortSignal.timeout(4000),
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ scheduleIds: ids.slice(i, i + 350), from: query.from, to: query.to }),
+               });
+               if (!response.ok) throw new Error('Inventory HTTP ' + response.status);
+               rows.push(...(await response.json()).data);
+          } catch (err) {
+               logger.warn('Segment availability unavailable: ' + err.message);
+          }
+     }
+     return summarize(query, trips, rows);
+};
+
 module.exports = {
+     getDepartures,
      indexStation,
      indexTrainRoute,
      indexSchedule,

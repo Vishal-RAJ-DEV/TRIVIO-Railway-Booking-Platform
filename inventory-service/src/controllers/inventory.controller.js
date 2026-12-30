@@ -123,3 +123,14 @@ exports.cancelBooking = asyncHandler(async (req, res) => {
           },
      });
 });
+
+exports.getSegmentSummaries = asyncHandler(async (req, res) => {
+     const { scheduleIds, from, to } = req.body;
+     if (!Array.isArray(scheduleIds) || !scheduleIds.length || scheduleIds.length > 350 ||
+          ![...scheduleIds, from, to].every(value => typeof value === 'string' && value.length > 0 && value.length <= 80) ||
+          from === to) {
+          throw new BadRequestError('Provide a schedule list and two distinct station codes');
+     }
+     const data = await inventoryService.getSegmentSummaries(scheduleIds, from, to);
+     res.json({ success: true, data });
+});

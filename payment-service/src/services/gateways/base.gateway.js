@@ -53,6 +53,10 @@ class BaseGateway {
           throw new Error('fetchPayment() must be implemented by gateway');
      }
 
+     async fetchOrderPayments(orderId) {
+          throw new Error('fetchOrderPayments() must be implemented by gateway');
+     }
+
      /**
       * Initiate a refund.
       * @param {string} paymentId - Gateway payment ID to refund

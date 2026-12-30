@@ -1,3 +1,4 @@
+const { timetable } = require('../../../shared/utils/timetable');
 const { BadRequestError, ConflictError } = require('../utils/error');
 
 const validatePassengers = (seatIds, passengers) => {
@@ -24,29 +25,15 @@ const resolveJourney = (schedule, fromStationId, toStationId, now = Date.now()) 
      const end = stops.findIndex(s => s.stationId === toStationId);
      if (start < 0 || end <= start) throw new BadRequestError('Select valid boarding and destination stations in route order');
 
-     const date = new Date(schedule.departureDate).toISOString().slice(0, 10);
-     let day = 0;
-     let previous = -1;
-     const instant = (time) => {
-          if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new ConflictError('Incomplete train timetable');
-          const stamp = Date.parse(date + 'T' + time + ':00+05:30');
-          if (stamp < previous) day++;
-          previous = stamp;
-          return new Date(stamp + day * 86400000).toISOString();
-     };
-     let boardingAt, arrivalAt;
-     for (let i = 0; i <= end; i++) {
-          const stop = stops[i];
-          if (i > 0 && stop.arrival) arrivalAt = instant(stop.arrival);
-          if (i === end) {
-               if (!stop.arrival) throw new ConflictError('Missing arrival time');
-               break;
-          }
-          if (i === 0 || i === start || stop.departure) {
-               const departure = instant(stop.departure);
-               if (i === start) boardingAt = departure;
-          }
+     let route;
+     try {
+          route = timetable(stops.slice(0, end + 1), schedule.departureDate);
+     } catch {
+          throw new ConflictError('Incomplete train timetable');
      }
+     const boardingAt = route[start].boardingAt;
+     const arrivalAt = route[end].arrivalAt;
+     if (!route[0].boardingAt || !boardingAt || !arrivalAt) throw new ConflictError('Incomplete train timetable');
      if (Date.parse(boardingAt) <= now) throw new ConflictError('Boarding time has passed', 'DEPARTED');
      return { ...train, from: stops[start], to: stops[end], boardingAt, arrivalAt };
 };

@@ -4,6 +4,7 @@ const { internalAuth } = require('../middlewares/internalAuth.middleware');
 const { config } = require('../config');
 const {
      getScheduleAvailability,
+     getSegmentSummaries,
      getScheduleSeats,
      lockSeats,
      unlockSeats,
@@ -22,6 +23,8 @@ function userOrInternal(req, res, next) {
      }
      return getUserContext(req, res, next);
 }
+
+router.post('/schedules/segments', getSegmentSummaries);
 
 // Public: aggregate availability (used by search results)
 router.get('/schedules/:scheduleId/availability', getScheduleAvailability);

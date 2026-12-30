@@ -102,6 +102,8 @@ router.put('/admins/schedules/schedule/:scheduleId', requireAuth, requireAdmin, 
 // ===========================
 const searchServiceProxy = createProxy('searchService', config.SERVICES.SEARCH_SERVICE_URL);
 
+router.get('/search/departures', endpointRateLimit(60, 60000), searchServiceProxy);
+
 router.get(
      '/search/trains',
      endpointRateLimit(60, 60000), // 60 requests per minute

@@ -4,6 +4,7 @@ const router = Router();
 
 // GET /search/trains?from=Delhi&to=Mumbai&date=2025-07-15
 router.get('/trains', ctrl.searchTrains);
+router.get('/departures', ctrl.getDepartures);
 
 // GET /search/autocomplete?q=del
 router.get('/autocomplete', ctrl.autocomplete);

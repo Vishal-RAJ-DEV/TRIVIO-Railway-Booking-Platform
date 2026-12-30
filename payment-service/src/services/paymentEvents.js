@@ -35,7 +35,8 @@ const flushEvents = async () => {
 const recordOutcome = async (order, status, gatewayPaymentId, reason = null) => {
      const changed = await prisma.$transaction(async tx => {
           const result = await tx.paymentOrder.updateMany({
-               where: { id: order.id, status: 'CREATED' },
+               // A failed checkout attempt can precede a verified capture on the same order.
+               where: { id: order.id, status: status === 'CAPTURED' ? { in: ['CREATED', 'FAILED'] } : 'CREATED' },
                data: { status, gatewayPaymentId, failureReason: reason, version: { increment: 1 } },
           });
           if (!result.count) return false;

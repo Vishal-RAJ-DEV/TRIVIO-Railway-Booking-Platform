@@ -314,7 +314,7 @@ const handlePaymentSuccess = async (paymentOrderId, gatewayPaymentId, amount) =>
           // Keep late captures visible for reconciliation. Never issue a ticket after release.
           await prisma.booking.updateMany({
                where: { id: booking.id, status: booking.status },
-               data: { failureReason: 'Payment received after closure. Check refund status.' },
+               data: { failureReason: booking.failureReason || 'Payment received after closure. Check refund status.' },
           });
           return;
      }
@@ -843,7 +843,7 @@ const handleScheduleCancelled = async (scheduleId) => {
                // Release Redis locks if any are still held
                await forceReleaseSeatLocks(booking.scheduleId, seatIds, booking.fromSeq, booking.toSeq);
 
-               // Initiate refund for confirmed bookings that had payment
+               let refundInitiated = false;
                if (booking.status === 'CONFIRMED' && booking.paymentOrderId) {
                     try {
                          const idempotencyKey = `${booking.id}-schedule-cancel-refund`;
@@ -853,7 +853,12 @@ const handleScheduleCancelled = async (scheduleId) => {
                               'schedule_cancelled',
                               idempotencyKey
                          );
+                         refundInitiated = true;
                     } catch (refundErr) {
+                         await prisma.booking.updateMany({
+                              where: { id: booking.id, status: 'CANCELLED' },
+                              data: { failureReason: 'Schedule cancelled. Refund initiation needs review.' },
+                         });
                          logger.error(`Failed to initiate refund for booking ${booking.id} during schedule cancellation`, {
                               error: refundErr.message,
                          });
@@ -870,7 +875,7 @@ const handleScheduleCancelled = async (scheduleId) => {
                          firstName: userInfo.firstName,
                          scheduleId: booking.scheduleId,
                          reason: 'schedule_cancelled',
-                         refundAmount: booking.status === 'CONFIRMED' ? booking.totalAmount : 0,
+                         refundAmount: refundInitiated ? booking.totalAmount : 0,
                     });
                } catch (err) {
                     logger.error('Failed to publish BOOKING_CANCELLED for schedule cancellation', {

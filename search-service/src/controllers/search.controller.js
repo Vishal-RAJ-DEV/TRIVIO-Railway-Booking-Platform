@@ -25,3 +25,9 @@ exports.debugTrains = asyncHandler(async (req, res) => {
      const data = await searchService.getAllTrains();
      res.json({ success: true, count: data.length, data });
 });
+
+exports.getDepartures = asyncHandler(async (req, res) => {
+     const { from, to, date } = req.query;
+     const data = await searchService.getDepartures(from, to, date);
+     res.set('Cache-Control', 'no-store').json({ success: true, data });
+});

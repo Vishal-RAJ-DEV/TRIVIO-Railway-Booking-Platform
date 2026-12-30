@@ -62,6 +62,20 @@ const check = async () => {
      const train = results.trains.find(row => row.trainNumber === '12952');
      assert.ok(train?.schedule?.scheduleId, 'Seed a future 12952 departure first');
      const id = train.schedule.scheduleId;
+     const departures = async (from, to, day = date) => {
+          const result = await request('/search/departures?' + new URLSearchParams({ from, to, date: day }));
+          assert.equal(result.days.length, 7);
+          const match = result.trains.find(item => item.schedule.scheduleId === id);
+          assert.ok(match);
+          assert.ok(match.minFare > 0);
+          return match;
+     };
+     const whole = await departures('NDLS', 'MMCT');
+     assert.equal(whole.dayChange, 1);
+     assert.equal(whole.duration, 940);
+     const afterMidnight = await departures('RTM', 'MMCT', departureDates()[1]);
+     assert.equal(afterMidnight.dayChange, 0);
+     assert.equal(afterMidnight.schedule.departureDate, date);
      const inventory = await request('/inventory/schedules/' + id + '/availability');
      assert.equal(inventory.totalSeats, 72);
      console.log('Vite proxy, gateway, train search and availability passed for ' + date);
@@ -95,8 +109,11 @@ const check = async () => {
           const seat = (await seats(1, 8)).find(row => row.status === 'AVAILABLE');
           assert.ok(seat, 'Need one unused seat');
           const state = async (from, to) => (await seats(from, to)).find(row => row.seatId === seat.seatId).segmentStatus;
+          const adjacent = await departures('NAD', 'RTM');
           await inventoryClient.holdSeats(id, [seat.seatId], userId, 120, 1, 3);
           try {
+               assert.equal((await departures('NDLS', 'MMCT')).available, whole.available - 1);
+               assert.equal((await departures('NAD', 'RTM')).available, adjacent.available);
                assert.equal(await state(2, 4), 'UNAVAILABLE');
                assert.equal(await state(3, 5), 'AVAILABLE');
           } finally {
