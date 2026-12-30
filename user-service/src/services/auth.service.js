@@ -102,8 +102,9 @@ const verifyGoogleIdToken = async (idToken, deviceId) => {
                audience: config.GOOGLE_CLIENT_ID
           });
           payload = ticket.getPayload();
-     } catch (error) {
-          logger.warn('Google ID token verification failed', { error: error.message });
+     } catch {
+          // Verification errors can include the raw credential.
+          logger.warn('Google ID token verification failed');
           throw new UnauthorizedError('Google sign-in token is invalid or expired', 'GOOGLE_TOKEN_INVALID');
      }
 
@@ -154,6 +155,14 @@ const verifyGoogleIdToken = async (idToken, deviceId) => {
                     }
 
                     if (!linkedGoogleProvider) {
+                         // Google may have verified a third-party mailbox only at signup.
+                         // Existing links are resolved above by Google's stable subject ID.
+                         if (!normalizedEmail.endsWith('@gmail.com') && !payload.hd) {
+                              throw new ConflictError(
+                                   'Sign in with your existing email and password to access this account.',
+                                   'GOOGLE_LINK_REQUIRES_VERIFICATION'
+                              );
+                         }
                          await tx.authProvider.create({
                               data: {
                                    provider: googleUser.provider,
