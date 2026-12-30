@@ -45,7 +45,7 @@ const check = async () => {
      const request = async (route, body, expected = 200) => {
           const res = await fetch(api + route, {
                method: body ? 'POST' : 'GET',
-               headers: { cookie, 'Content-Type': 'application/json' },
+               headers: { cookie, Origin: new URL(api).origin, 'Content-Type': 'application/json' },
                body: body ? JSON.stringify(body) : undefined,
                signal: AbortSignal.timeout(15000),
           });
@@ -57,6 +57,9 @@ const check = async () => {
      };
 
      await request('/users/user/profile', null, 401);
+     // Browser requests must reach authentication, even when credentials are missing or invalid.
+     await request('/users/auth/refresh', {}, 401);
+     await request('/users/auth/google-auth', { idToken: 'invalid-test-credential' }, 401);
      const date = departureDates()[0];
      const results = await request('/search/trains?from=NDLS&to=MMCT&date=' + date);
      const train = results.trains.find(row => row.trainNumber === '12952');
