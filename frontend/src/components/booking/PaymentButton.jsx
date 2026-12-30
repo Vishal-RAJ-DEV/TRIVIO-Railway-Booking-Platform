@@ -74,7 +74,9 @@ export default function PaymentButton({ booking, receivedAt, refresh }) {
   return (
     <div className="card mb-4">
       {processing ? <p role="status">Checking your payment. Please do not pay again.</p> :
-        <p>{seconds ? 'Hold remaining ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') : 'Hold ended. Check the latest booking status.'}</p>}
+        <p role="timer" aria-live="off">{seconds ? 'Hold remaining ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') : 'Hold ended. Check the latest booking status.'}</p>}
+      <span className="sr-only" role="status">{!processing && seconds <= 60 &&
+        (seconds ? 'Less than a minute remains on your hold.' : 'Hold ended. Check the latest booking status.')}</span>
       {!submitted && mayPay(booking, seconds) && (
         <Button className="mt-3 w-full" loading={busy} onClick={pay}>Continue to pay {formatCurrency(booking.totalAmount)}</Button>
       )}

@@ -28,6 +28,10 @@ export default function StationAutocomplete({ label, value, onChange }) {
     return () => { active = false; clearTimeout(timer); };
   }, [open, query, value.code]);
 
+  useEffect(() => {
+    if (open && index >= 0) document.getElementById(id + index)?.scrollIntoView?.({ block: 'nearest' });
+  }, [id, open, index]);
+
   function select(item) {
     onChange({ text: item.name + ' (' + item.code + ')', code: item.code });
     setOpen(false);
@@ -50,7 +54,7 @@ export default function StationAutocomplete({ label, value, onChange }) {
     <label htmlFor={id}>{label}</label>
     <input id={id} className="input-field" required placeholder="Station or code" autoComplete="off"
       role="combobox" aria-expanded={open && !!items.length} aria-autocomplete="list"
-      aria-controls={id + '-options'} aria-activedescendant={items[index] ? id + index : undefined}
+      aria-controls={open && items.length ? id + '-options' : undefined} aria-activedescendant={open && items[index] ? id + index : undefined}
       value={value.text} onFocus={e => { setOpen(true); e.target.select(); }} onBlur={() => setOpen(false)}
       onChange={e => { setOpen(true); onChange({ text: e.target.value }); }} onKeyDown={keyDown} />
     {open && (items.length > 0 || message) && <div className="station-options">

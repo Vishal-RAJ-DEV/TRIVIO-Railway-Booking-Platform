@@ -18,9 +18,11 @@ export default function BookingDetailPage() {
   const { booking, loading, error, refresh, paused, receivedAt } = useBookingPolling(bookingId);
   const [showCancel, setShowCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState('');
   const showToast = useToast();
 
   const handleCancel = async () => {
+    setCancelError('');
     setCancelling(true);
     try {
       const { data } = await bookingApi.cancel(bookingId);
@@ -28,7 +30,7 @@ export default function BookingDetailPage() {
       setShowCancel(false);
       refresh();
     } catch (err) {
-      showToast(err.message || 'Failed to cancel', 'error');
+      setCancelError(err.message || 'Failed to cancel');
     } finally {
       setCancelling(false);
     }
@@ -41,7 +43,7 @@ export default function BookingDetailPage() {
   if (error && !booking) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-8">
-        <div className="bg-red-50 text-red-700 rounded-lg p-6 text-center">
+        <div role="alert" className="bg-red-50 text-red-700 rounded-lg p-6 text-center">
           <p className="font-semibold">Error loading booking</p>
           <p className="text-sm mt-1">{error}</p><button className="underline" onClick={refresh}>Retry</button>
         </div>
@@ -56,7 +58,8 @@ export default function BookingDetailPage() {
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
-      <div className="flex items-center justify-between mb-6">
+      <p role="status" className="sr-only">Booking status {booking.status.replaceAll('_', ' ')}</p>
+      <div className="flex flex-wrap gap-2 items-center justify-between mb-6">
         <h1 className="text-2xl font-bold">Booking Details</h1>
         <Badge status={booking.status} />
       </div>
@@ -103,7 +106,7 @@ export default function BookingDetailPage() {
         <div className="grid grid-cols-2 gap-4 text-sm">
           <div>
             <p className="text-gray-500">Booking ID</p>
-            <p className="font-mono text-xs">{booking.id}</p>
+            <p className="font-mono text-xs break-all">{booking.id}</p>
           </div>
           <div>
             <p className="text-gray-500">Booked on</p>
@@ -171,7 +174,7 @@ export default function BookingDetailPage() {
       )}
 
       {canCancel && (
-        <Button variant="danger" onClick={() => setShowCancel(true)} className="w-full">
+        <Button variant="danger" onClick={() => { setCancelError(''); setShowCancel(true); }} className="w-full">
           Cancel Booking
         </Button>
       )}
@@ -187,6 +190,7 @@ export default function BookingDetailPage() {
       >
         Are you sure you want to cancel this booking? This action cannot be undone.
         {booking.status === 'CONFIRMED' && ' Refund status will appear here when available.'}
+        {cancelError && <p role="alert" className="text-red-700 mt-3">{cancelError}</p>}
       </Modal>
     </div>
   );

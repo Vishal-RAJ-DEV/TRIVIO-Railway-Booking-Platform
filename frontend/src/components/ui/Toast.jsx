@@ -14,10 +14,10 @@ const ICONS = {
 };
 
 const COLORS = {
-  success: 'bg-green-600',
-  error: 'bg-red-600',
-  warning: 'bg-yellow-500',
-  info: 'bg-blue-600',
+  success: 'bg-green-800',
+  error: 'bg-red-700',
+  warning: 'bg-amber-800',
+  info: 'bg-blue-700',
 };
 
 export function ToastProvider({ children }) {
@@ -32,10 +32,10 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={showToast}>
       {children}
-      <div className="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm">
+      <div role="status" aria-relevant="additions" className="fixed top-4 left-4 sm:left-auto right-4 z-[100] flex flex-col gap-2 max-w-sm">
         {toasts.map((t) => (
           <div key={t.id} className={`${COLORS[t.type]} text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-2 text-sm animate-slide-in`}>
-            <span className="font-bold text-base leading-none">{ICONS[t.type]}</span>
+            <span aria-hidden="true" className="font-bold text-base leading-none">{ICONS[t.type]}</span>
             <span>{t.message}</span>
           </div>
         ))}

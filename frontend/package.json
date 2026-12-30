@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "node --test test/checkout.test.mjs && vitest run test/journey.test.jsx test/search.test.jsx test/google.test.jsx test/razorpay.test.js test/account.test.jsx test/staff.test.jsx --testTimeout=15000 --maxWorkers=1 --minWorkers=1",
+    "test:browser": "vite build && node test/accessibility.mjs",
+    "test": "node --test test/checkout.test.mjs && vitest run test/accessibility.test.jsx test/journey.test.jsx test/search.test.jsx test/google.test.jsx test/razorpay.test.js test/account.test.jsx test/staff.test.jsx --testTimeout=15000 --maxWorkers=1 --minWorkers=1",
     "build": "vite build",
     "preview": "vite preview"
   },
@@ -25,7 +26,9 @@
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
+    "axe-core": "^4.14.1",
     "jsdom": "^26.1.0",
+    "playwright-core": "^1.66.1",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
     "vite": "^6.0.7",
