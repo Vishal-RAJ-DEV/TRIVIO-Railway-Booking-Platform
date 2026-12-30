@@ -3,11 +3,11 @@ const displayTime = new Intl.DateTimeFormat('en-IN', {
   hour: '2-digit', minute: '2-digit',
 });
 
-export default function JourneyTimes({ journey }) {
+export default function JourneyTimes({ journey, hindi = false }) {
   if (!journey?.boardingAt || !journey.arrivalAt) return null;
   return (
     <div className="card mb-4 grid gap-4 sm:grid-cols-2">
-      {[[journey.from, journey.boardingAt, 'Board'], [journey.to, journey.arrivalAt, 'Arrive']].map(([station, instant, label]) => (
+      {[[journey.from, journey.boardingAt, hindi ? 'प्रस्थान' : 'Board'], [journey.to, journey.arrivalAt, hindi ? 'आगमन' : 'Arrive']].map(([station, instant, label]) => (
         <div key={label}>
           <p className="text-xs font-bold uppercase tracking-wide text-accent-600">{label}</p>
           <p className="font-bold">{station.name} ({station.code})</p>

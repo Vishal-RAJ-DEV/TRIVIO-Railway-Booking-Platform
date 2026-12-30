@@ -4,7 +4,7 @@ const Select = forwardRef(function Select({ label, error, options = [], placehol
   return (
     <div className={className}>
       {label && <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>}
-      <select ref={ref} className={`input-field ${error ? 'border-red-500' : ''}`} {...props}>
+      <select aria-label={label} ref={ref} className={`input-field ${error ? 'border-red-500' : ''}`} {...props}>
         {placeholder && <option value="">{placeholder}</option>}
         {options.map((opt) => (
           <option key={opt.value} value={opt.value}>{opt.label}</option>

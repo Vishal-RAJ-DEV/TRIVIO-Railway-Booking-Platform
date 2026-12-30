@@ -1,4 +1,5 @@
 import { bookingApi } from '../api/booking.api';
+import { useAuthStore } from '../store/auth.store';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { inventoryApi } from '../api/inventory.api';
@@ -30,7 +31,7 @@ export default function SeatSelectionPage() {
   const [availability, setAvailability] = useState(null);
   const [seats, setSeats] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState(null);
+  const [filter, setFilter] = useState(() => useAuthStore.getState().user?.preferredBerth || null);
 
   useEffect(() => {
     let active = true;

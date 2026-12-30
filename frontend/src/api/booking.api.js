@@ -7,9 +7,11 @@ export const bookingApi = {
 
   create: (data) => client.post('/bookings/bookings', data).then((r) => r.data),
 
-  list: (status, page = 1, limit = 10) => {
+  list: (status, page = 1, limit = 10, period, search) => {
     const qs = new URLSearchParams();
     if (status) qs.set('status', status);
+    if (period) qs.set('period', period);
+    if (search) qs.set('search', search);
     qs.set('page', page);
     qs.set('limit', limit);
     return client.get(`/bookings/bookings?${qs.toString()}`).then((r) => r.data);

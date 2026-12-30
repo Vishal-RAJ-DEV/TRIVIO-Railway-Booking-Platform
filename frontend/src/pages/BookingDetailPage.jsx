@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import JourneyTimes from '../components/booking/JourneyTimes';
 import PaymentButton from '../components/booking/PaymentButton';
 import { useState } from 'react';
@@ -61,6 +62,10 @@ export default function BookingDetailPage() {
       </div>
 
       <JourneyTimes journey={booking.journey} />
+      <div className="flex flex-wrap gap-3 mb-4">
+        {booking.status === 'CONFIRMED' && <Link className="btn-primary" to={'/bookings/' + booking.id + '/ticket'}>View ticket</Link>}
+        {booking.receipt && <Link className="btn-secondary" to={'/bookings/' + booking.id + '/receipt'}>View receipt</Link>}
+      </div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-sm">
         <div>
           {booking.paymentStatus && <p>Payment: {booking.paymentStatus.replaceAll('_', ' ')}</p>}
@@ -155,7 +160,7 @@ export default function BookingDetailPage() {
               {booking.passengers.map((p, i) => (
                 <tr key={p.id || i} className="border-b border-gray-50">
                   <td className="py-2">Seat {booking.seats.find(s => s.seatId === p.seatId)?.seatNumber ?? '-'}</td>
-                  <td className="py-2">{p.name}</td>
+                  <td className="py-2 [overflow-wrap:anywhere]">{p.name}</td>
                   <td className="py-2">{p.age}</td>
                   <td className="py-2">{p.gender}</td>
                 </tr>

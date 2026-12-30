@@ -1,3 +1,6 @@
+import AccountPage from '../pages/AccountPage';
+import ForgotPasswordPage from '../pages/ForgotPasswordPage';
+import TravelDocumentPage from '../pages/TravelDocumentPage';
 import TrainDetailPage from '../pages/TrainDetailPage';
 import { Routes, Route } from 'react-router-dom';
 import AppLayout from '../components/layout/AppLayout';
@@ -18,12 +21,16 @@ export default function AppRouter() {
     <Routes>
       <Route element={<AppLayout />}>
         <Route path="/" element={<HomePage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/trains/:trainId" element={<TrainDetailPage />} />
         <Route path="/search" element={<SearchPage />} />
 
         <Route element={<ProtectedRoute />}>
           <Route path="/seats/:scheduleId" element={<SeatSelectionPage />} />
+          <Route path="/account/:section?" element={<AccountPage />} />
+          <Route path="/bookings/:bookingId/ticket" element={<TravelDocumentPage />} />
+          <Route path="/bookings/:bookingId/receipt" element={<TravelDocumentPage receipt />} />
           <Route path="/booking" element={<BookingPage />} />
           <Route path="/bookings" element={<MyBookingsPage />} />
           <Route path="/bookings/:bookingId" element={<BookingDetailPage />} />

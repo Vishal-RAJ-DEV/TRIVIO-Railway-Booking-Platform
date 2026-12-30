@@ -13,6 +13,7 @@ import { useAuthStore } from '../src/store/auth.store';
 import { authApi } from '../src/api/auth.api';
 import { inventoryApi } from '../src/api/inventory.api';
 import { bookingApi } from '../src/api/booking.api';
+import { accountApi } from '../src/api/account.api';
 import * as checkout from '../src/utils/razorpay';
 
 vi.mock('../src/components/auth/GoogleSignInButton', () => ({ default: () => null }));
@@ -54,6 +55,7 @@ function mount(path) {
 
 it('keeps a guest segment through login and reload, reviews edits, retries and resumes one order', async () => {
   useAuthStore.getState().logout();
+  vi.spyOn(accountApi, 'passengers').mockResolvedValue([{ id: 'saved', name: 'Initial', age: 32, gender: 'OTHER' }]);
   vi.spyOn(authApi, 'login').mockResolvedValue({ loggedInUser: { id: 'demo' } });
   vi.spyOn(bookingApi, 'journey').mockResolvedValue(journey);
   vi.spyOn(inventoryApi, 'getAvailability').mockResolvedValue({ data: { totalSeats: 1, status: 'ACTIVE' } });
@@ -80,9 +82,9 @@ it('keeps a guest segment through login and reload, reviews edits, retries and r
   expect(inventoryApi.getSeats).toHaveBeenLastCalledWith('trip', { fromSeq: 2, toSeq: 5 });
   await click(/Proceed to Booking/);
   const name = screen.getByPlaceholderText('Enter name');
-  change(name, 'Initial');
-  change(screen.getByRole('spinbutton'), '32');
-  change(screen.getByRole('combobox'), 'OTHER');
+  change(await screen.findByLabelText(/Saved passenger for seat/), 'saved');
+  expect(name.value).toBe('Initial');
+  expect(screen.getByRole('spinbutton').value).toBe('32');
   await click(/Review journey/);
   await click(/Edit passengers/);
   change(name, 'Final name');

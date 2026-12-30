@@ -13,13 +13,15 @@ const JOURNEY_IDEAS = [
 ];
 
 export default function HomePage() {
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const userId = useAuthStore((s) => s.user?.id);
+  const isAuthenticated = !!userId;
   const [failed, setFailed] = useState(false);
   const [recentBookings, setRecentBookings] = useState([]);
 
   useEffect(() => {
     let active = true;
     setFailed(false);
+    setRecentBookings([]);
     if (isAuthenticated) {
       bookingApi.list(null, 1, 3).then((res) => {
         const data = res.data || res;
@@ -31,7 +33,7 @@ export default function HomePage() {
       setRecentBookings([]);
     }
     return () => { active = false; };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, userId]);
 
   return (
     <div className="page-shell">

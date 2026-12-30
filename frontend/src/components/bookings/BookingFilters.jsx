@@ -1,9 +1,10 @@
 const FILTERS = [
   { label: 'All', value: '' },
   { label: 'Confirmed', value: 'CONFIRMED' },
-  { label: 'Pending', value: 'PAYMENT_PENDING' },
+  { label: 'Pending', value: 'PENDING' },
   { label: 'Cancelled', value: 'CANCELLED' },
   { label: 'Failed', value: 'FAILED' },
+  { label: 'Expired', value: 'EXPIRED' },
 ];
 
 export default function BookingFilters({ active, onChange }) {

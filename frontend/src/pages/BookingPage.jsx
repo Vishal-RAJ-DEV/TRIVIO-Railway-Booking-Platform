@@ -17,7 +17,7 @@ export default function BookingPage() {
   const seats = useMemo(() => Array.from(selectedSeats.values()), [selectedSeats]);
   const [review, setReview] = useState(null);
   const [error, setError] = useState('');
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm();
+  const { register, setValue, handleSubmit, formState: { errors, isSubmitting } } = useForm();
 
   if (!seats.length || !train?.from || !train?.to) return <Navigate replace to="/bookings" />;
   const total = seats.reduce((sum, seat) => sum + seat.price, 0);
@@ -55,7 +55,7 @@ export default function BookingPage() {
       <BookingSummary train={train} seats={seats} totalPrice={total} />
       <form onSubmit={handleSubmit(submit)}>
         <div className="card mb-5" hidden={!!review}>
-          <PassengerList seats={seats} register={register} errors={errors} />
+          <PassengerList setValue={setValue} seats={seats} register={register} errors={errors} />
         </div>
         {review && (
           <div className="card mb-5">

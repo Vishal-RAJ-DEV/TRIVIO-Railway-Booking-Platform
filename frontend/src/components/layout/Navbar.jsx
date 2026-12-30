@@ -26,15 +26,15 @@ export default function Navbar() {
 
   useEffect(() => {
     let active = true;
+    setCanAccessAdmin(false);
     if (!isAuthenticated) {
-      setCanAccessAdmin(false);
       return () => { active = false; };
     }
     adminApi.checkAccess()
       .then(() => { if (active) setCanAccessAdmin(true); })
       .catch(() => { if (active) setCanAccessAdmin(false); });
     return () => { active = false; };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, user?.id]);
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -74,10 +74,10 @@ export default function Navbar() {
           <NavLink to="/" end className={linkClass} onClick={() => setMenuOpen(false)}>Home</NavLink>
           <NavLink to="/search" className={linkClass} onClick={() => setMenuOpen(false)}>Trains</NavLink>
           {isAuthenticated && <NavLink to="/bookings" className={linkClass} onClick={() => setMenuOpen(false)}>My Bookings</NavLink>}
+          {isAuthenticated && <NavLink to="/account" className={linkClass} onClick={() => setMenuOpen(false)}>Account</NavLink>}
           {canAccessAdmin && <NavLink to="/admin" className={linkClass} onClick={() => setMenuOpen(false)}>Admin</NavLink>}
           {isAuthenticated ? (
             <div className="flex items-center gap-3 border-t border-cream-200 pt-3 md:border-0 md:pt-0">
-              <span className="hidden max-w-[140px] truncate text-sm font-bold text-primary-700 lg:inline">{user?.firstName || user?.email}</span>
               <button type="button" onClick={handleLogout} disabled={loggingOut} className="nav-cta disabled:opacity-60">
                 {loggingOut ? 'Signing out…' : 'Sign out'}
               </button>

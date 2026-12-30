@@ -44,5 +44,7 @@ useAuthStore.subscribe((state, previous) => {
   if (previous.user?.id && previous.user.id !== state.user?.id) {
     useBookingStore.getState().reset();
     sessionStorage.removeItem('trivio.attempt');
+    Object.keys(sessionStorage).filter(key => key.startsWith('trivio.verifying.'))
+      .forEach(key => sessionStorage.removeItem(key));
   }
 });
