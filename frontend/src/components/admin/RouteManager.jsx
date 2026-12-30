@@ -14,7 +14,7 @@ export default function RouteManager() {
 
   useEffect(() => {
     adminApi.getTrains().then((res) => setTrains(res.data || [])).catch(() => {});
-    adminApi.getStations(1, 100).then((res) => setStations(res.data || [])).catch(() => {});
+    adminApi.allStations().then(setStations).catch(err => showToast(err.message, 'error'));
   }, []);
 
   const addStop = () => {
@@ -41,7 +41,7 @@ export default function RouteManager() {
         departureTime: s.departureTime || null,
         distanceFromOrigin: parseInt(s.distanceFromOrigin, 10) || 0,
       }));
-      await adminApi.createRoute({ trainId: selectedTrain, stations: stationsPayload });
+      await adminApi.createRoute({ trainId: selectedTrain, stations: stationsPayload, reason: new FormData(e.currentTarget).get('reason') });
       showToast('Route created!', 'success');
       setSelectedTrain('');
       setStops([{ stationId: '', sequenceNumber: 1, arrivalTime: '', departureTime: '', distanceFromOrigin: 0 }]);
@@ -86,8 +86,9 @@ export default function RouteManager() {
         ))}
       </div>
 
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <Button type="button" variant="secondary" onClick={addStop}>+ Add Stop</Button>
+        <label className="block text-sm">Reason for this route<input name="reason" required minLength={3} maxLength={500} className="input-field" /></label>
         <Button type="submit" loading={creating}>Create Route</Button>
       </div>
     </form>

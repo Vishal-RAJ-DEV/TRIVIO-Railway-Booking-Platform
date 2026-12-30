@@ -47,7 +47,7 @@ export default function TrainManager() {
         seatType: r.seatType,
         price: parseFloat(r.price),
       }));
-      await adminApi.createTrain({ ...form, seats });
+      await adminApi.createTrain({ ...form, seats, reason: new FormData(e.currentTarget).get('reason') });
       showToast('Train created!', 'success');
       setForm({ trainNumber: '', trainName: '', coachName: '' });
       setSeatRows([{ seatNumber: '', seatType: 'LOWER', price: '' }]);
@@ -63,7 +63,7 @@ export default function TrainManager() {
     <div>
       <form onSubmit={handleCreate} className="card mb-6">
         <h3 className="font-semibold mb-4">Create Train</h3>
-        <div className="grid grid-cols-3 gap-3 mb-4">
+        <div className="grid sm:grid-cols-3 gap-3 mb-4">
           <Input label="Train Number" value={form.trainNumber} onChange={(e) => setForm({ ...form, trainNumber: e.target.value })} required />
           <Input label="Train Name" value={form.trainName} onChange={(e) => setForm({ ...form, trainName: e.target.value })} required />
           <Input label="Coach Name" value={form.coachName} onChange={(e) => setForm({ ...form, coachName: e.target.value })} required />
@@ -84,6 +84,7 @@ export default function TrainManager() {
         </div>
         <div className="flex gap-3">
           <Button type="button" variant="secondary" onClick={addSeatRow}>+ Add Seat</Button>
+          <label className="block text-sm">Reason for adding this train<input name="reason" required minLength={3} maxLength={500} className="input-field" /></label>
           <Button type="submit" loading={creating}>Create Train</Button>
         </div>
       </form>

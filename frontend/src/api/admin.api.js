@@ -1,6 +1,18 @@
 import client from './client';
 
 export const adminApi = {
+  read: (path, params) => client.get('/admins/' + path, { params }).then(r => r.data.data),
+  act: (path, data) => client.post('/admins/' + path, data).then(r => r.data.data),
+  allStations: async () => {
+    const stations = [];
+    let page = 1;
+    while (true) {
+      const result = await adminApi.getStations(page, 100);
+      stations.push(...result.data);
+      if (page >= result.pagination.totalPages) return stations;
+      page++;
+    }
+  },
   checkAccess: () => client.get('/admins/access').then((r) => r.data),
   createStation: (data) => client.post('/admins/stations/station', data).then((r) => r.data),
   getStations: (page = 1, limit = 20, search = '') => {
@@ -14,5 +26,5 @@ export const adminApi = {
   createRoute: (data) => client.post('/admins/trains/route', data).then((r) => r.data),
   createSchedule: (data) => client.post('/admins/schedules/schedule', data).then((r) => r.data),
   getSchedules: (query = '') => client.get('/admins/schedules/schedule' + (query ? '?' + query : '')).then((r) => r.data),
-  cancelSchedule: (id) => client.put('/admins/schedules/schedule/' + id).then((r) => r.data),
+  cancelSchedule: (id, data) => client.put('/admins/schedules/schedule/' + id, data).then((r) => r.data),
 };

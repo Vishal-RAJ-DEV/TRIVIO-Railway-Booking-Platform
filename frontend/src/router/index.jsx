@@ -35,7 +35,7 @@ export default function AppRouter() {
           <Route path="/bookings" element={<MyBookingsPage />} />
           <Route path="/bookings/:bookingId" element={<BookingDetailPage />} />
           <Route element={<AdminRoute />}>
-            <Route path="/admin" element={<AdminPage />} />
+            <Route path="/admin/:section?/:id?" element={<AdminPage />} />
           </Route>
         </Route>
 

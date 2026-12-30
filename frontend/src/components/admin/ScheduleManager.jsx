@@ -2,10 +2,16 @@ import { useState, useEffect } from 'react';
 import { adminApi } from '../../api/admin.api';
 import { useToast } from '../ui/Toast';
 import Button from '../ui/Button';
+import { useSearchParams } from 'react-router-dom';
+import ScheduleImpact from './ScheduleImpact';
 import Badge from '../ui/Badge';
 import { formatDate } from '../../utils/format';
 
 export default function ScheduleManager() {
+  const [preview, setPreview] = useState(null);
+  const [query] = useSearchParams();
+  const [day, setDay] = useState(query.get('date') || '');
+  const [trainFilter, setTrainFilter] = useState('');
   const [trains, setTrains] = useState([]);
   const [schedules, setSchedules] = useState([]);
   const [selectedTrain, setSelectedTrain] = useState('');
@@ -36,7 +42,7 @@ export default function ScheduleManager() {
     if (!selectedTrain || !date) { showToast('Select train and date', 'warning'); return; }
     setCreating(true);
     try {
-      await adminApi.createSchedule({ trainId: selectedTrain, departureDate: date });
+      await adminApi.createSchedule({ trainId: selectedTrain, departureDate: date, reason: new FormData(e.currentTarget).get('reason') });
       showToast('Schedule created!', 'success');
       setSelectedTrain('');
       setDate('');
@@ -48,17 +54,9 @@ export default function ScheduleManager() {
     }
   };
 
-  const handleCancel = async (id) => {
-    try {
-      await adminApi.cancelSchedule(id);
-      showToast('Schedule cancelled', 'success');
-      fetchSchedules();
-    } catch (err) {
-      showToast(err.message, 'error');
-    }
-  };
-
-  const today = new Date().toISOString().split('T')[0];
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kolkata' });
+  const rows = schedules.filter(s => (!day || s.departureDate.slice(0, 10) === day) &&
+    (!trainFilter || s.trainId === trainFilter));
 
   return (
     <div>
@@ -76,12 +74,23 @@ export default function ScheduleManager() {
             <label className="block text-sm font-medium text-gray-700 mb-1">Departure Date</label>
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} min={today} className="input-field" required />
           </div>
+          <label className="text-sm">Reason<input name="reason" required minLength={3} maxLength={500} className="input-field" /></label>
           <Button type="submit" loading={creating}>Create Schedule</Button>
         </div>
       </form>
 
       <div className="card">
         <h3 className="font-semibold mb-4">Schedules</h3>
+        <div className="flex flex-wrap gap-3 mb-4">
+          <label className="text-sm">Service date<input type="date" className="input-field" value={day} onChange={e => { setDay(e.target.value); setPreview(null); }} /></label>
+          <label className="text-sm">Filter by train<select className="input-field" value={trainFilter} onChange={e => { setTrainFilter(e.target.value); setPreview(null); }}>
+            <option value="">All trains</option>
+            {trains.map(t => <option key={t.id} value={t.id}>{t.trainNumber} · {t.trainName}</option>)}
+          </select></label>
+        </div>
+        {preview && <ScheduleImpact key={preview.id} schedule={preview} close={() => setPreview(null)}
+          complete={() => { setPreview(null); showToast('Schedule cancelled', 'success'); fetchSchedules(); }} />}
+        {!loading && !rows.length && <p>No matching schedules.</p>}
         {loading ? <p className="text-center py-4 text-gray-400">Loading...</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -94,15 +103,13 @@ export default function ScheduleManager() {
                 </tr>
               </thead>
               <tbody>
-                {schedules.map((s) => (
+                {rows.map((s) => (
                   <tr key={s.id} className="border-b border-gray-50 hover:bg-gray-50">
                     <td className="py-2">{s.train?.trainNumber || s.trainId} — {s.train?.trainName || ''}</td>
                     <td className="py-2">{formatDate(s.departureDate)}</td>
                     <td className="py-2"><Badge status={s.status} /></td>
                     <td className="py-2 text-right">
-                      {s.status === 'ACTIVE' && (
-                        <Button variant="danger" onClick={() => handleCancel(s.id)} className="text-xs py-1 px-2">Cancel</Button>
-                      )}
+                      <button className="underline font-semibold" onClick={() => setPreview(s)}>Review impact</button>
                     </td>
                   </tr>
                 ))}

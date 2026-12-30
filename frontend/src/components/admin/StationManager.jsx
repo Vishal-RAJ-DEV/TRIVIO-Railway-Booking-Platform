@@ -33,7 +33,7 @@ export default function StationManager() {
     e.preventDefault();
     setCreating(true);
     try {
-      await adminApi.createStation(form);
+      await adminApi.createStation({ ...form, reason: new FormData(e.currentTarget).get('reason') });
       showToast('Station created!', 'success');
       setForm({ name: '', code: '', city: '', state: '' });
       fetchStations();
@@ -59,6 +59,7 @@ export default function StationManager() {
           <Input label="City" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} required />
           <Input label="State" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} required />
         </div>
+        <label className="block mt-4 text-sm">Reason for adding this station<input name="reason" required minLength={3} maxLength={500} className="input-field" /></label>
         <Button type="submit" loading={creating} className="mt-4">Create Station</Button>
       </form>
 
