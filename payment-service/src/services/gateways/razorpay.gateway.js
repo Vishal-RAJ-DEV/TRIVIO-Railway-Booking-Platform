@@ -3,6 +3,13 @@ const crypto = require('crypto');
 const BaseGateway = require('./base.gateway');
 const logger = require('../../config/logger');
 
+function verifySignature(secret, body, signature) {
+     if (!secret || typeof signature !== 'string' || !/^[a-f0-9]{64}$/i.test(signature)) return false;
+     if (!Buffer.isBuffer(body) && typeof body !== 'string') return false;
+     const expected = crypto.createHmac('sha256', secret).update(body).digest();
+     return crypto.timingSafeEqual(expected, Buffer.from(signature, 'hex'));
+}
+
 class RazorpayGateway extends BaseGateway {
      constructor(keyId, keySecret, webhookSecret) {
           super('razorpay');
@@ -46,33 +53,11 @@ class RazorpayGateway extends BaseGateway {
      }
 
      verifyPaymentSignature(orderId, paymentId, signature) {
-          const body = `${orderId}|${paymentId}`;
-          const expectedSignature = crypto
-               .createHmac('sha256', this.keySecret)
-               .update(body)
-               .digest('hex');
-
-          return crypto.timingSafeEqual(
-               Buffer.from(expectedSignature, 'hex'),
-               Buffer.from(signature, 'hex')
-          );
+          return verifySignature(this.keySecret, `${orderId}|${paymentId}`, signature);
      }
 
      verifyWebhookSignature(rawBody, signature) {
-          const body = typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8');
-          const expectedSignature = crypto
-               .createHmac('sha256', this.webhookSecret)
-               .update(body)
-               .digest('hex');
-
-          try {
-               return crypto.timingSafeEqual(
-                    Buffer.from(expectedSignature, 'hex'),
-                    Buffer.from(signature, 'hex')
-               );
-          } catch {
-               return false;
-          }
+          return verifySignature(this.webhookSecret, rawBody, signature);
      }
 
      async fetchOrderPayments(orderId) {

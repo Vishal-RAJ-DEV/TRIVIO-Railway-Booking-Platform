@@ -1,6 +1,8 @@
 param([string]$FrontendPath = 'frontend')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
+& node (Join-Path $PSScriptRoot 'check-env.js') $FrontendPath
+if ($LASTEXITCODE -ne 0) { throw 'Correct the local service configuration before starting.' }
 $logs = Join-Path $root 'logs'
 New-Item -Path $logs -ItemType Directory -Force | Out-Null
 
