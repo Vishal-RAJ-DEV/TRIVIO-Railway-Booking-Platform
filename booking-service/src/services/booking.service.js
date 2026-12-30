@@ -609,6 +609,7 @@ const cancelBooking = async (bookingId, userId) => {
                firstName: userInfo.firstName,
                scheduleId: booking.scheduleId,
                reason: 'user_cancelled',
+               refundReviewRequired: booking.status === 'CONFIRMED' && !refundInitiated,
                refundAmount: refundInitiated ? booking.totalAmount : 0,
           });
      } catch (err) {
@@ -875,6 +876,7 @@ const handleScheduleCancelled = async (scheduleId) => {
                          firstName: userInfo.firstName,
                          scheduleId: booking.scheduleId,
                          reason: 'schedule_cancelled',
+                         refundReviewRequired: booking.status === 'CONFIRMED' && !refundInitiated,
                          refundAmount: refundInitiated ? booking.totalAmount : 0,
                     });
                } catch (err) {

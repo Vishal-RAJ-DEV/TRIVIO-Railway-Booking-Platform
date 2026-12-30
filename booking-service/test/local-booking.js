@@ -48,7 +48,11 @@ test('local booking, duplicate submission, confirmation, cancellation and releas
           bookingId: paymentClient.createPaymentOrder.mock.calls[0].arguments[0],
           userId, status: 'CREATED', amount: seat.price, gatewayOrderId: 'test', keyId: 'local',
      }));
-     t.mock.method(paymentClient, 'initiateRefund', async () => ({ status: 'INITIATED' }));
+     const rejectedRefund = process.env.TEST_REJECTED_REFUND === '1';
+     t.mock.method(paymentClient, 'initiateRefund', async () => {
+          if (rejectedRefund) throw new Error('Simulated provider rejection');
+          return { status: 'INITIATED' };
+     });
      t.mock.method(userClient, 'getUserById', async () => ({ email: 'test@example.invalid', firstName: 'Test' }));
      t.mock.method(producer, 'sendMessage', async () => {});
 
@@ -98,7 +102,10 @@ test('local booking, duplicate submission, confirmation, cancellation and releas
      assert.equal((await getSeats()).find(s => s.seatId === seat.seatId).segmentStatus, 'UNAVAILABLE');
      const cancelled = await service.cancelBooking(result.bookingId, userId);
      assert.equal(cancelled.status, 'CANCELLED');
-     assert.equal(cancelled.refundInitiated, true);
+     assert.equal(cancelled.refundInitiated, !rejectedRefund);
+     const cancellation = producer.sendMessage.mock.calls.at(-1).arguments[2];
+     assert.equal(cancellation.refundReviewRequired, rejectedRefund);
+     assert.equal(cancellation.refundAmount, rejectedRefund ? 0 : seat.price);
      const closed = await submit();
      assert.equal(closed.status, 'CANCELLED');
      assert.equal(closed.paymentOrder, null);

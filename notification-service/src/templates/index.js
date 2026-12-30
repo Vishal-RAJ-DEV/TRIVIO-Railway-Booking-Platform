@@ -300,11 +300,13 @@ function getBookingFailedTemplate(data) {
 }
 
 function getBookingCancelledTemplate(data) {
-  const { bookingId, firstName, reason, refundAmount } = data;
+  const { bookingId, firstName, reason, refundAmount, refundReviewRequired } = data;
   const friendlyReason = CANCELLATION_REASON_MESSAGES[reason] || 'Your booking has been cancelled.';
   const refundLine = refundAmount && refundAmount > 0
     ? `A refund of <strong>₹${refundAmount}</strong> has been initiated and will be credited to your original payment method within 5–7 business days.`
-    : `No refund is applicable for this cancellation.`;
+    : refundReviewRequired
+      ? 'Your refund needs review. Check the payment status in My Bookings before contacting support.'
+      : 'No refund is applicable for this cancellation.';
 
   return `
     <div style="

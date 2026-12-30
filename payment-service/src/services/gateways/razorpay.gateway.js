@@ -2,6 +2,7 @@ const Razorpay = require('razorpay');
 const crypto = require('crypto');
 const BaseGateway = require('./base.gateway');
 const logger = require('../../config/logger');
+const { BadRequestError } = require('../../utils/error');
 
 function verifySignature(secret, body, signature) {
      if (!secret || typeof signature !== 'string' || !/^[a-f0-9]{64}$/i.test(signature)) return false;
@@ -37,7 +38,6 @@ class RazorpayGateway extends BaseGateway {
                // Razorpay SDK throws plain objects, not Error instances
                const description = err?.error?.description || err?.message || JSON.stringify(err);
                logger.error(`Razorpay createOrder failed: ${description}`);
-               const { BadRequestError } = require('../../utils/error');
                throw new BadRequestError(`Payment gateway error: ${description}`, 'PAYMENT_GATEWAY_ERROR');
           }
 
@@ -76,13 +76,23 @@ class RazorpayGateway extends BaseGateway {
           };
      }
 
-     async initiateRefund(paymentId, amount, notes = {}) {
+     async initiateRefund(paymentId, amount, idempotencyKey) {
           const amountInPaise = Math.round(amount * 100);
+          const receipt = crypto.createHash('sha256').update(idempotencyKey).digest('hex').slice(0, 40);
 
-          const refund = await this.client.payments.refund(paymentId, {
-               amount: amountInPaise,
-               notes,
-          });
+          let refund;
+          try {
+               refund = await this.client.payments.refund(paymentId, {
+                    amount: amountInPaise,
+                    speed: 'normal',
+                    receipt,
+               });
+          } catch (error) {
+               if (error.statusCode === 400) {
+                    throw new BadRequestError('Refund rejected by Razorpay. Review the payment before retrying.', 'REFUND_REJECTED');
+               }
+               throw error;
+          }
 
           logger.info(`Razorpay refund initiated: ${refund.id}`, { paymentId, amount });
 

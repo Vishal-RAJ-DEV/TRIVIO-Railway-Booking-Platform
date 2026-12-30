@@ -61,10 +61,10 @@ class BaseGateway {
       * Initiate a refund.
       * @param {string} paymentId - Gateway payment ID to refund
       * @param {number} amount - Refund amount in base currency
-      * @param {object} notes - Additional metadata
+      * @param {string} idempotencyKey - Stable key for this refund request
       * @returns {Promise<{ gatewayRefundId: string, status: string, amount: number, rawResponse: object }>}
       */
-     async initiateRefund(paymentId, amount, notes = {}) {
+     async initiateRefund(paymentId, amount, idempotencyKey) {
           throw new Error('initiateRefund() must be implemented by gateway');
      }
 

@@ -23,9 +23,12 @@ The launcher checks local service files before starting processes. The optional 
 - The Google account could load the admin workspace and seeded train records. The smoke test denied access to a regular account.
 - Registration verified a disposable alias with an in-memory OTP and removed the account. The recipient confirmed delivery of all four messages covering OTP, welcome, booking and cancellation. The browser cancellation also produced an accepted email.
 - The provider accepted a test order and returned its payment list. The frontend held a berth for train 12952, resumed Razorpay Test Mode and cancelled the unpaid booking. The seat returned to available with zero segment locks. The cancelled journey remains in history.
-- Local signed probes passed through the gateway. Altered and unsigned requests failed. The temporary relay test used loopback and checked path, size, content type and signature restrictions. Provider capture, refund and external callback delivery remain unverified.
+- Local signed probes passed through the gateway. Altered and unsigned requests failed. The temporary relay test used loopback and checked path, size, content type and signature restrictions.
+- Two ₹385 Test Mode Netbanking payments were captured and both bookings confirmed. The first booking was cancelled and its seat locks were released. Razorpay initially returned HTTP 400 on the full refund. After the second simulated payment, the original refund was retried through the payment service and Razorpay reported it processed. The second booking remains confirmed as a sandbox fixture. No real funds moved.
 
 ## Recovery without public callbacks
+
+The scheduled worker picked up the processed sandbox refund without an external webhook. PostgreSQL recorded one completed ₹385 refund, the payment order became `REFUNDED` and the booking remained `CANCELLED`.
 
 The paired UI commit `810f928` releases a stalled checkout script after 20 seconds and lets the customer retry. The booking service checks the hold again before opening the payment form. When payment reconciliation is enabled, the payment worker polls Razorpay for unresolved orders and refunds. An authorized payment that subsequently fails can now be resolved by polling. The order ID, payment ID, currency and amount must match. A failure from another attempt cannot close the authorized order.
 
@@ -35,4 +38,6 @@ Automated tests use simulated provider responses for failure after authorization
 
 The public tunnel was blocked by automatic approval review. No webhook was registered. The loopback relay in `scripts/webhook-relay.js` accepts only signed Test Mode JSON at `/api/payments/webhooks/razorpay`. It is off by default. A reachable, approved HTTPS endpoint is still needed to receive provider events. Use only Razorpay Test Mode and the separate webhook secret. Subscribe to payment authorized, captured and failed plus refund created, processed and failed. Disable any temporary registration before retiring its endpoint.
 
-Verify successful and failed test checkout, delivery of the corresponding signed events, cancellation after capture and refund reconciliation before declaring provider testing complete. Never enable live payments for these tests.
+The provider's simulated failure screen and external webhook delivery still need separate verification. Keep live payments disabled. A rejected refund now generates a review message in the cancellation email. The booking service does not automatically reissue that refund. Check the provider refund list before any manual retry and reuse the original idempotency key. A provider HTTP 400 is returned as a rejection instead of a transient server error.
+
+To exercise cancellation after a rejected refund, set `TEST_REJECTED_REFUND=1` for the booking service's `node --test test/local-booking.js` run. This test uses a simulated gateway. The notification template tests run with `node --test notification-service/test/cancellation.test.js` from the repository root.

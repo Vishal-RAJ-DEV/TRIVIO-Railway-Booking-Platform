@@ -229,7 +229,7 @@ const initiateRefund = async (paymentOrderId, amount, reason, idempotencyKey) =>
           const gatewayResult = await gateway.initiateRefund(
                paymentOrder.gatewayPaymentId,
                amount,
-               { reason, bookingId: paymentOrder.bookingId }
+               idempotencyKey
           );
 
           // Create refund record
