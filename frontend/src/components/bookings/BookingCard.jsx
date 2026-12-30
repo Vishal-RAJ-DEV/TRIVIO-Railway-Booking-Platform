@@ -12,7 +12,7 @@ export default function BookingCard({ booking }) {
             <Badge status={booking.status} />
           </div>
           <p className="text-sm text-gray-500">
-            #{booking.trainNumber} &middot; {formatDate(booking.departureDate)} &middot; {booking.seatCount} seat{booking.seatCount !== 1 ? 's' : ''}
+            #{booking.trainNumber} &middot; Origin date {formatDate(booking.departureDate)} &middot; {booking.seatCount} seat{booking.seatCount !== 1 ? 's' : ''}
           </p>
         </div>
         <div className="text-right">

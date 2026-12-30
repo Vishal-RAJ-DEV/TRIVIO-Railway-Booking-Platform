@@ -93,7 +93,7 @@ export default function BookingDetailPage() {
       {/* Train Info */}
       <div className="card mb-4">
         <h3 className="text-lg font-semibold text-primary-900 mb-1">{booking.trainName}</h3>
-        <p className="text-sm text-gray-500 mb-3">#{booking.trainNumber} &middot; Departure: {formatDate(booking.departureDate)}</p>
+        <p className="text-sm text-gray-500 mb-3">#{booking.trainNumber} &middot; Train origin date {formatDate(booking.departureDate)}</p>
 
         <div className="grid grid-cols-2 gap-4 text-sm">
           <div>

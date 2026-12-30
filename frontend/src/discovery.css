@@ -1,0 +1,48 @@
+.rail-banner { background: linear-gradient(110deg,#fff5e3 35%,#ffdfbc); }
+.rail-banner .page-container { display:grid; grid-template-columns:.9fr 1.1fr; align-items:center; }
+.rail-copy { padding: 4rem 0 6rem; }
+.rail-copy h1 { font-size:clamp(2.5rem,5.1vw,4.8rem); letter-spacing:-.065em; line-height:1.15; font-weight:900; margin:.7rem 0; }
+.rail-copy em { font-family: Georgia,serif; color:#c23b1b; }
+.rail-copy p { color:#49586a; font-size:1.1rem; }
+.rail-banner svg { align-self:end; width:100%; }
+.trip-form { position:relative; z-index:5; display:grid; align-items:end; gap:1rem; grid-template-columns:1fr auto 1fr .8fr auto; background:white; padding:1.6rem; border:1px solid var(--trivio-border); border-radius:1.4rem; box-shadow:0 15px 32px #1825320d; }
+.trip-form label, .trip-controls label { font-size:.82rem; font-weight:700; min-width:0; }
+.trip-form input, .trip-form .btn-accent { margin-top:.4rem; height:3.1rem; min-width:0; }
+.trip-form .btn-accent { background:#c63918; padding-inline:1.6rem; }
+.trip-form .btn-accent:hover { background:#a72d11; }
+.swap { width:44px; height:44px; border-radius:50%; font-size:1.5rem; background:#fff0e5; color:#ae3417; align-self:end; }
+.station-options { position:absolute; z-index:6; top:102%; width:max(100%,220px); max-width:80vw; max-height:18rem; overflow:auto; border:1px solid #ddd; background:white; border-radius:12px; box-shadow:0 12px 26px #16243a1c; font-size:.9rem; }
+.station-options li,.station-options span:not(:empty) { display:flex; gap:.8rem; justify-content:space-between; cursor:pointer; padding:.7rem; }
+.station-options li:hover,.station-options li[aria-selected=true] { background:#fff0e5; }
+.service-week { display:grid; grid-template-columns:repeat(7,1fr); gap:.5rem; }
+.service-week button { display:grid; align-content:start; gap:.25rem; text-align:left; padding:1rem .75rem; background:white; border:1px solid var(--trivio-border); border-radius:1rem; font-size:.8rem; }
+.service-week button:hover { border-color:#c63918; }
+.service-week button[aria-pressed=true] { background:var(--trivio-navy); color:white; }
+.trip-controls { display:flex; flex-wrap:wrap; gap:1rem; align-items:center; font-size:.84rem; }
+.trip-controls select { margin:.25rem .5rem; padding:.55rem; background:white; border-radius:.6rem; border:1px solid #ddd; }
+.timetable { margin:1.8rem 0 .5rem .4rem; }
+.timetable li { position:relative; color:#637084; border-left:3px solid #ddd; display:flex; flex-wrap:wrap; gap:.5rem; justify-content:space-between; padding:0 0 1.5rem 1.4rem; font-size:.85rem; }
+.timetable li::before { content:''; position:absolute; left:-.49rem; top:.22rem; border-radius:50%; width:.8rem; height:.8rem; background:currentColor; }
+.timetable li.on-route { color:#16243a; border-color:#f4512c; }
+.timetable li:last-child { padding-bottom:0; border-color:transparent; }
+@media (max-width:900px) {
+  .rail-banner .page-container { grid-template-columns:1fr; }
+  .rail-copy { padding:2rem 0 0; }
+  .rail-banner svg { max-width:510px; justify-self:end; }
+  .trip-form { grid-template-columns:1fr auto 1fr; padding:1rem; gap:.6rem; }
+  .trip-form > label { grid-column:span 2; }
+  .trip-form > div:nth-child(3) .station-options { right:0; }
+  .service-week { grid-template-columns:repeat(4,1fr); }
+}
+@media (max-width:600px) {
+  .trip-form { display:flex; flex-direction:column; align-items:stretch; }
+  .swap { position:absolute; right:1.4rem; top:4.65rem; z-index:2; transform:rotate(90deg); }
+  .service-week { grid-template-columns:repeat(auto-fit,minmax(85px,1fr)); gap:.3rem; }
+  .service-week button { padding:.7rem .35rem; font-size:.7rem; }
+  .trip-controls { gap:.65rem; }
+  .trip-controls label { display:flex; align-items:center; gap:.35rem; justify-content:space-between; flex:1 1 100%; }
+  .trip-controls label:has(input) { flex:1 1 auto; justify-content:start; }
+  .trip-controls select { margin:0; }
+  .train-card { padding:1rem; }
+  .train-station { overflow-wrap:anywhere; }
+}

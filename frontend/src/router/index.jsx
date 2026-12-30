@@ -1,3 +1,4 @@
+import TrainDetailPage from '../pages/TrainDetailPage';
 import { Routes, Route } from 'react-router-dom';
 import AppLayout from '../components/layout/AppLayout';
 import ProtectedRoute from './ProtectedRoute';
@@ -18,6 +19,7 @@ export default function AppRouter() {
       <Route element={<AppLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/trains/:trainId" element={<TrainDetailPage />} />
         <Route path="/search" element={<SearchPage />} />
 
         <Route element={<ProtectedRoute />}>

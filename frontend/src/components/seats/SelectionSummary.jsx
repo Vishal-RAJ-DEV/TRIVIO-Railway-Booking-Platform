@@ -16,10 +16,11 @@ export default function SelectionSummary() {
 
   return (
     <div className="fixed bottom-0 left-0 right-0 bg-white border-t shadow-lg z-30">
-      <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap gap-2 items-center justify-between">
         <div className="text-sm">
           <span className="font-semibold">{count}</span> seat{count !== 1 ? 's' : ''} selected
-          <span className="text-gray-400 ml-1">(max {MAX_SEATS_PER_BOOKING})</span>
+          <span className="ml-2">{Array.from(selectedSeats.values(), seat => "#" + seat.seatNumber).join(", ")}</span>
+          <span className="text-gray-500 ml-1">(max {MAX_SEATS_PER_BOOKING})</span>
           <span className="ml-4 font-bold text-primary-900 text-lg">{formatCurrency(totalPrice)}</span>
         </div>
         <Button onClick={() => navigate('/booking')}>

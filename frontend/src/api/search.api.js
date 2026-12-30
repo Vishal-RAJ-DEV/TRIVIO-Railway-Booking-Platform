@@ -1,6 +1,7 @@
 import client from './client';
 
 export const searchApi = {
+  departures: (params, signal) => client.get('/search/departures', { params, signal }).then(r => r.data),
   search: (from, to, date) => {
     let url = `/search/trains?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
     if (date) url += `&date=${date}`;

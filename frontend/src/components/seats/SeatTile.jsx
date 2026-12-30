@@ -20,8 +20,9 @@ export default function SeatTile({ seat, isSelected, onToggle }) {
       type="button"
       onClick={() => canSelect && onToggle(seat)}
       disabled={!canSelect && !isSelected}
-      className={'min-w-[70px] rounded-xl border-2 p-2 text-center transition-all hover:-translate-y-0.5 ' + (STATUS_STYLES[status] || STATUS_STYLES.CANCELLED)}
+      className={'min-w-0 break-words rounded-xl border-2 py-2 px-0.5 text-center transition-all hover:-translate-y-0.5 ' + (STATUS_STYLES[status] || STATUS_STYLES.CANCELLED)}
       title={'Seat #' + seat.seatNumber + ' - ' + formatSeatType(seat.seatType) + ' - ' + formatCurrency(seat.price)}
+      aria-label={'#' + seat.seatNumber + ' ' + formatSeatType(seat.seatType) + ' ' + formatCurrency(seat.price) + (canSelect ? '' : ' unavailable')}
       aria-pressed={isSelected}
     >
       <p className="text-sm font-extrabold">#{seat.seatNumber}</p>

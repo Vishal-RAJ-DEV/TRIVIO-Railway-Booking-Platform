@@ -18,7 +18,7 @@ import * as checkout from '../src/utils/razorpay';
 vi.mock('../src/components/auth/GoogleSignInButton', () => ({ default: () => null }));
 
 const train = {
-  trainName: 'Intercity', trainNumber: '12196',
+  trainId: 'train', date: '2027-01-01', available: 1, minFare: 385, duration: 180, berths: [], trainName: 'Intercity', trainNumber: '12196',
   schedule: { scheduleId: 'trip', departureDate: '2027-01-01', status: 'ACTIVE' },
   from: { stationId: 'a', name: 'Jaipur', code: 'JP', sequenceNumber: 2 },
   to: { stationId: 'b', name: 'Bharatpur', code: 'BTE', sequenceNumber: 5 },

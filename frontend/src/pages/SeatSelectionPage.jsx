@@ -51,9 +51,9 @@ export default function SeatSelectionPage() {
           throw new Error('Journey availability could not be verified.');
         }
         const count = rows.filter(row => row.segmentStatus === 'AVAILABLE').length;
-        setSelectedTrain(journey, scheduleId);
+        setSelectedTrain(journey, scheduleId, rows);
         setSeats(rows);
-        setAvailability({ ...availability.data, available: count, booked: rows.length - count, locked: 0 });
+        setAvailability({ available: count, totalSeats: rows.length });
       } catch (err) {
         if (active) setError(err.message || 'Unable to check availability');
       } finally {
@@ -90,9 +90,9 @@ export default function SeatSelectionPage() {
   }
 
   return (
-    <div className="page-shell"><div className="page-container py-9 pb-28 md:py-12 md:pb-32">
+    <div className="page-shell"><div className="page-container py-9 pb-52 md:py-12 md:pb-32">
       <div className="mb-6"><span className="eyebrow">Your next step</span><h1 className="section-heading mt-2">Choose your seats</h1><p className="mt-2 text-sm text-gray-500">{selectedTrain?.trainName || "Your selected train"} · {selectedTrain?.from?.name} to {selectedTrain?.to?.name}. Seats are held after review.</p></div>
-      <AvailabilitySummary availability={availability} train={selectedTrain} />
+      <AvailabilitySummary availability={availability} train={selectedTrain} onRefresh={() => setRetry(n => n + 1)} />
 
       <div className="card">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-3">

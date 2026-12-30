@@ -1,71 +1,37 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import StationAutocomplete from './StationAutocomplete';
-import Button from '../ui/Button';
-import { searchApi } from '../../api/search.api';
-import { useSearchStore } from '../../store/search.store';
-import { useToast } from '../ui/Toast';
 
-export default function SearchForm({ compact }) {
-  const { from, to, date, setSearchParams, setResults, setSearching, isSearching } = useSearchStore();
-  const [fromCode, setFromCode] = useState(from);
-  const [toCode, setToCode] = useState(to);
-  const [travelDate, setTravelDate] = useState(date);
+export const railwayDate = (days = 0) => new Date(Date.now() + (330 + days * 1440) * 60000).toISOString().slice(0, 10);
+
+export default function SearchForm({ from = '', to = '', date = '' }) {
   const navigate = useNavigate();
-  const showToast = useToast();
+  const [start, setStart] = useState({ text: from, code: from });
+  const [end, setEnd] = useState({ text: to, code: to });
+  const [day, setDay] = useState(date || railwayDate(1));
+  const [error, setError] = useState('');
 
-  const handleSearch = async (e) => {
-    e.preventDefault();
-    if (!fromCode || !toCode) {
-      showToast('Please select both From and To stations', 'warning');
-      return;
+  function submit(event) {
+    event.preventDefault();
+    const code = station => station.code || station.text.trim().toUpperCase();
+    const a = code(start);
+    const b = code(end);
+    if (![a, b].every(value => /^[A-Z0-9]{1,10}$/.test(value))) {
+      return setError('Select a station from the list or type its code.');
     }
-    setSearchParams(fromCode, toCode, travelDate);
-    setSearching(true);
+    if (a === b) return setError('Choose two different stations.');
+    setError('');
+    navigate('/search?' + new URLSearchParams({ from: a, to: b, date: day }));
+  }
 
-    try {
-      const res = await searchApi.search(fromCode, toCode, travelDate);
-      setResults(res.data || res);
-      navigate('/search');
-    } catch (err) {
-      showToast(err.message || 'Search failed', 'error');
-      setSearching(false);
-    }
-  };
-
-  const today = new Date().toISOString().split('T')[0];
-
-  return (
-    <form onSubmit={handleSearch} className={compact ? 'space-y-3' : ''}>
-      <div className={compact ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3' : 'grid grid-cols-1 md:grid-cols-4 gap-4'}>
-        <StationAutocomplete
-          label="From"
-          value={fromCode}
-          onChange={(code) => setFromCode(code)}
-          placeholder="Enter city or station"
-        />
-        <StationAutocomplete
-          label="To"
-          value={toCode}
-          onChange={(code) => setToCode(code)}
-          placeholder="Enter city or station"
-        />
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
-          <input
-            type="date"
-            value={travelDate}
-            onChange={(e) => setTravelDate(e.target.value)}
-            min={today}
-            className="input-field"
-          />
-        </div>
-        <div className="flex items-end">
-          <Button type="submit" loading={isSearching} className="w-full">
-            Search Trains
-          </Button>
-        </div>
-      </div>
-    </form>
-  );
+  return <form onSubmit={submit} className="trip-form">
+    <StationAutocomplete label="From" value={start} onChange={setStart} />
+    <button type="button" className="swap" aria-label="Swap stations"
+      onClick={() => { setStart(end); setEnd(start); }}>⇄</button>
+    <StationAutocomplete label="To" value={end} onChange={setEnd} />
+    <label>Boarding date<input className="input-field" type="date" required min={railwayDate()}
+      value={day} onChange={e => setDay(e.target.value)} /></label>
+    <button className="btn-accent">Search trains →</button>
+    {error && <p className="col-span-full text-sm text-red-700" role="alert">{error}</p>}
+  </form>;
 }
