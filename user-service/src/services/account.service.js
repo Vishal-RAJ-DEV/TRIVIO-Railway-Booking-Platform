@@ -23,6 +23,7 @@ async function updateProfile(id, input) {
           data.preferredBerth = preferredBerth;
      }
      if (['en', 'hi'].includes(language)) data.language = language;
+     if (typeof input.offerEmails === 'boolean') data.offerEmails = input.offerEmails;
      if (typeof confirmationEmails === 'boolean') data.confirmationEmails = confirmationEmails;
      if (!Object.keys(data).length || Object.keys(input).some(key => !Object.hasOwn(data, key))) {
           throw new BadRequestError('Invalid profile fields');

@@ -111,7 +111,7 @@ exports.cancelBooking = asyncHandler(async (req, res) => {
           throw new BadRequestError('userId is required');
      }
 
-     const result = await inventoryService.cancelBooking(scheduleId, bookingId, userId);
+     const result = await inventoryService.cancelBooking(scheduleId, bookingId, userId, req.body.seatId);
 
      res.status(200).json({
           success: true,

@@ -114,9 +114,10 @@ const inventoryClient = {
           });
      },
 
-     async cancelBooking(scheduleId, bookingId, userId) {
+     async cancelBooking(scheduleId, bookingId, userId, seatId) {
           return withRetry(async () => {
                const { data } = await client.post('/seats/cancel-booking', {
+                    seatId,
                     scheduleId,
                     bookingId,
                     userId,

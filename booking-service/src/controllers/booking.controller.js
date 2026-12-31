@@ -43,7 +43,7 @@ exports.createBooking = asyncHandler(async (req, res) => {
      // --- SEGMENT BOOKING: Pass segment params to service ---
      const result = await bookingService.createBooking(
           userId, scheduleId, seatIds, passengers, idempotencyKey,
-          fromStationId, toStationId, fromSeq, toSeq
+          fromStationId, toStationId, fromSeq, toSeq, null, req.body.senior === true
      );
 
      res.status(201).json({ success: true, data: result });
@@ -85,11 +85,17 @@ exports.verifyPayment = asyncHandler(async (req, res) => {
      res.status(200).json({ success: true, data: result });
 });
 
+exports.cancelPassenger = asyncHandler(async (req, res) => {
+     const { bookingId, passengerId } = req.params;
+     const data = await require('../services/ticketChanges').cancelPassenger(bookingId, req.user.id, passengerId);
+     res.json({ success: true, data });
+});
+
 exports.cancelBooking = asyncHandler(async (req, res) => {
      const userId = req.user.id;
      const { bookingId } = req.params;
 
-     const result = await bookingService.cancelBooking(bookingId, userId);
+     const result = await bookingService.cancelBooking(bookingId, userId, req.body?.replacementPnr);
 
      res.status(200).json({
           success: true,

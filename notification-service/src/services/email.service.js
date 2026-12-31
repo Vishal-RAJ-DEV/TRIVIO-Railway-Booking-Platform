@@ -2,6 +2,7 @@ const sgMail = require('@sendgrid/mail');
 const logger = require('../config/logger');
 const { config } = require('../config');
 const {
+     getSeatOfferTemplate,
      getOtpTemplate,
      getWelcomeTemplate,
      getTicketConfirmationTemplate,
@@ -63,6 +64,13 @@ class EmailService {
           };
 
           return this.sendWithRetry(msg);
+     }
+
+     async sendSeatOffer(data) {
+          return this.sendWithRetry({
+               to: data.email, from: this.from, subject: 'TRIVIO seat offer available',
+               html: getSeatOfferTemplate(data),
+          });
      }
 
      async sendBookingConfirmedEmail(email, bookingData) {

@@ -352,7 +352,16 @@ function getBookingCancelledTemplate(data) {
   `;
 }
 
+function getSeatOfferTemplate({ pnr, expiresAt }) {
+  if (!/^\d+$/.test(pnr)) throw new Error('Invalid offer reference');
+  const deadline = new Date(expiresAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+  return `<h1>Your berth is on hold</h1><p>PNR ${pnr}</p>
+    <p>Open your TRIVIO inbox to check availability and pay before ${deadline} IST.</p>
+    <p>This offer expires automatically. Travel only with a confirmed ticket.</p>`;
+}
+
 module.exports = {
+  getSeatOfferTemplate,
   getOtpTemplate,
   getWelcomeTemplate,
   getTicketConfirmationTemplate,

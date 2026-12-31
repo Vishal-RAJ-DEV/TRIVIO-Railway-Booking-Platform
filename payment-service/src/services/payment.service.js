@@ -149,6 +149,7 @@ const handleRefund = async (event, entity) => {
           });
           if (!refund) throw new NotFoundError('Refund not recorded yet');
           const order = refund.paymentOrder;
+          await tx.$queryRaw`SELECT id FROM payment_orders WHERE id = ${order.id} FOR UPDATE`;
           if (entity.payment_id !== order.gatewayPaymentId || entity.amount !== Math.round(refund.amount * 100)) {
                throw new ConflictError('Refund does not match order');
           }
@@ -195,62 +196,48 @@ const initiateRefund = async (paymentOrderId, amount, reason, idempotencyKey) =>
           throw new BadRequestError('paymentOrderId, amount, and idempotencyKey are required');
      }
 
+     const paise = Math.round(amount * 100);
+     if (!Number.isFinite(amount) || paise <= 0 || paise / 100 !== amount) throw new BadRequestError('Invalid refund amount');
      return withIdempotency(`refund:${idempotencyKey}`, async () => {
-          const paymentOrder = await prisma.paymentOrder.findUnique({
-               where: { id: paymentOrderId },
-               include: { refunds: true },
+          // Reserve the amount before contacting the provider. Concurrent requests share the same order lock.
+          const { paymentOrder, claim } = await prisma.$transaction(async tx => {
+               await tx.$queryRaw`SELECT id FROM payment_orders WHERE id = ${paymentOrderId} FOR UPDATE`;
+               const paymentOrder = await tx.paymentOrder.findUnique({
+                    where: { id: paymentOrderId }, include: { refunds: true },
+               });
+               if (!paymentOrder) throw new NotFoundError('Payment order not found');
+               const prior = paymentOrder.refunds.find(r => r.idempotencyKey === idempotencyKey);
+               if (prior) {
+                    if (prior.amount !== amount || !prior.gatewayRefundId) throw new ConflictError('Refund awaiting reconciliation');
+                    return { paymentOrder, claim: prior };
+               }
+               if (!paymentOrder.gatewayPaymentId || !['CAPTURED', 'PARTIALLY_REFUNDED', 'REFUND_INITIATED'].includes(paymentOrder.status)) {
+                    throw new ConflictError('Payment is not refundable');
+               }
+               const reserved = paymentOrder.refunds.filter(r => r.status !== 'FAILED')
+                    .reduce((sum, r) => sum + Math.round(r.amount * 100), 0);
+               if (reserved + paise > Math.round(paymentOrder.amount * 100)) throw new BadRequestError('Refund exceeds remaining fare');
+               const claim = await tx.refund.create({ data: {
+                    paymentOrderId, amount, reason: reason || null, status: 'PROCESSING', idempotencyKey,
+               } });
+               return { paymentOrder, claim };
           });
-
-          if (!paymentOrder) {
-               throw new NotFoundError('Payment order not found');
+          if (claim.gatewayRefundId) return {
+               refundId: claim.id, paymentOrderId, status: claim.status, amount, gatewayRefundId: claim.gatewayRefundId,
+          };
+          let gatewayResult;
+          try {
+               gatewayResult = await getGateway().initiateRefund(paymentOrder.gatewayPaymentId, amount, idempotencyKey);
+          } catch (error) {
+               // A timeout may have succeeded remotely. Only release an explicitly rejected reservation.
+               if (error.code === 'REFUND_REJECTED') await prisma.refund.delete({ where: { id: claim.id } });
+               throw error;
           }
-
-          if (paymentOrder.status !== 'CAPTURED' && paymentOrder.status !== 'PARTIALLY_REFUNDED') {
-               throw new ConflictError(`Cannot refund payment in ${paymentOrder.status} status`);
-          }
-
-          if (!paymentOrder.gatewayPaymentId) {
-               throw new ConflictError('Payment has no gateway payment ID — cannot refund');
-          }
-
-          // Check total refunded doesn't exceed original amount
-          const totalRefunded = paymentOrder.refunds
-               .filter(r => r.status !== 'FAILED')
-               .reduce((sum, r) => sum + r.amount, 0);
-
-          if (totalRefunded + amount > paymentOrder.amount) {
-               throw new BadRequestError(
-                    `Refund amount (${amount}) exceeds refundable amount (${paymentOrder.amount - totalRefunded})`
-               );
-          }
-
-          const gateway = getGateway();
-
-          const gatewayResult = await gateway.initiateRefund(
-               paymentOrder.gatewayPaymentId,
-               amount,
-               idempotencyKey
-          );
-
-          // Create refund record
-          const refund = await prisma.refund.create({
-               data: {
-                    paymentOrderId: paymentOrder.id,
-                    amount,
-                    reason: reason || null,
-                    status: 'INITIATED',
-                    idempotencyKey,
-                    gatewayRefundId: gatewayResult.gatewayRefundId,
-               },
-          });
-
-          // Update payment order status
-          await prisma.paymentOrder.update({
-               where: { id: paymentOrder.id },
-               data: {
-                    status: 'REFUND_INITIATED',
-                    version: { increment: 1 },
-               },
+          const refund = await prisma.$transaction(async tx => {
+               await tx.paymentOrder.update({ where: { id: paymentOrderId },
+                    data: { status: 'REFUND_INITIATED', version: { increment: 1 } } });
+               return tx.refund.update({ where: { id: claim.id },
+                    data: { status: 'INITIATED', gatewayRefundId: gatewayResult.gatewayRefundId } });
           });
 
           // Audit log

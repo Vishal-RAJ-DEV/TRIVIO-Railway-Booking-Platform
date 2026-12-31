@@ -29,6 +29,7 @@ model User {
   travelSaves        TravelSave[]
   preferredBerth     String?
   language           String           @default("en")
+  offerEmails        Boolean          @default(false)
   confirmationEmails Boolean          @default(true)
 }
 

@@ -47,6 +47,7 @@ exports.getUserInternal = asyncHandler(async(req, res) =>{
                firstName: user.firstName,
                lastName: user.lastName,
                email: user.email,
+               offerEmails: user.offerEmails,
                confirmationEmails: user.confirmationEmails,
           }
      });

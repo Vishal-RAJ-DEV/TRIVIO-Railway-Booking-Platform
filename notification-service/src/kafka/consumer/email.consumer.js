@@ -15,6 +15,7 @@ class EmailConsumer {
                     topics: [
                          KAFKA_TOPICS.OTP_EMAIL,
                          KAFKA_TOPICS.WELCOME_EMAIL,
+                         KAFKA_TOPICS.BOOKING_EMAIL,
                          KAFKA_TOPICS.BOOKING_CONFIRMED,
                          KAFKA_TOPICS.BOOKING_FAILED,
                          KAFKA_TOPICS.BOOKING_CANCELLED,
@@ -44,6 +45,12 @@ class EmailConsumer {
 
                case KAFKA_TOPICS.WELCOME_EMAIL:
                     await this.handleWelcomeEmail(data);
+                    break;
+
+               case KAFKA_TOPICS.BOOKING_EMAIL:
+                    if (data.email && Date.parse(data.expiresAt) > Date.now()) {
+                         await emailService.sendSeatOffer(data);
+                    }
                     break;
 
                case KAFKA_TOPICS.BOOKING_CONFIRMED:

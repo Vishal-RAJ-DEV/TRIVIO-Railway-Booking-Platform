@@ -57,6 +57,8 @@ const check = async () => {
      };
 
      await request('/users/user/profile', null, 401);
+     const changePath = '/bookings/bookings/' + randomUUID() + '/passengers/' + randomUUID() + '/cancel';
+     await request(changePath, {}, 401);
      // Browser requests must reach authentication, even when credentials are missing or invalid.
      await request('/users/auth/refresh', {}, 401);
      await request('/users/auth/google-auth', { idToken: 'invalid-test-credential' }, 401);
@@ -97,7 +99,8 @@ const check = async () => {
           assert.equal((await request('/users/user/profile')).user.id, userId);
           await request('/admins/access', null, 403);
           assert.equal((await request('/bookings/bookings')).bookings.length, 0);
-          console.log('Login, profile, admin denial and booking history passed');
+          await request(changePath, {}, 404);
+          console.log('Login, profile, admin denial, booking history and passenger cancellation access passed');
 
           const journeyPath = '/bookings/journeys/' + id;
           const verified = await request(journeyPath + '?from=' + train.from.stationId + '&to=' + train.to.stationId);

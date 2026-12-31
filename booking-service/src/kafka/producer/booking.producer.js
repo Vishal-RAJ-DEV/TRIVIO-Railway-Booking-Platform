@@ -63,6 +63,10 @@ class BookingProducer {
           );
      }
 
+     async publishSeatOffer(data) {
+          return this.sendMessage(KAFKA_TOPICS.BOOKING_EMAIL, 'offer-' + data.bookingId, data);
+     }
+
      async publishBookingCancelled(data) {
           return this.sendMessage(
                KAFKA_TOPICS.BOOKING_CANCELLED,

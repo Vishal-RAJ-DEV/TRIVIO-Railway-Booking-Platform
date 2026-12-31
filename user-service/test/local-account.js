@@ -54,10 +54,11 @@ test('account ownership, session revocation and password recovery', async t => {
      await b('auth/login', 'POST', { email: users[1].email, password });
      await other('auth/login', 'POST', { email, password });
      await a('user/profile', 'PUT', { email: 'change@example.invalid' }, 400);
-     await a('user/profile', 'PUT', { firstName: 'Updated', preferredBerth: 'LOWER', confirmationEmails: false });
+     await a('user/profile', 'PUT', { firstName: 'Updated', preferredBerth: 'LOWER', confirmationEmails: false, offerEmails: true });
      const { user } = await a('user/profile');
      assert.equal(user.firstName, 'Updated');
      assert.equal(user.confirmationEmails, false);
+     assert.equal(user.offerEmails, true);
      assert.equal(user.preferredBerth, 'LOWER');
      assert.ok(!('password' in user));
      const person = { name: 'Sample', age: 30, gender: 'OTHER' };

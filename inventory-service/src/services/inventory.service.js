@@ -736,14 +736,15 @@ const confirmSeats = async (scheduleId, seatIds, userId, bookingId, fromSeq, toS
      return result;
 };
 
-const cancelBooking = async (scheduleId, bookingId, userId) => {
+const cancelBooking = async (scheduleId, bookingId, userId, seatId = null) => {
+     if (seatId !== null && (typeof seatId !== 'string' || !seatId.trim())) throw new BadRequestError('Invalid seat');
      const result = await retryTransaction(async () => {
           return prisma.$transaction(async (tx) => {
                // --- SEGMENT BOOKING: Check segment locks FIRST ---
                // For segment bookings, seat_inventories.bookingId is not set
                // (only seat_segment_locks has the bookingId), so we must check here first.
                const segmentLocks = await tx.seatSegmentLock.findMany({
-                    where: { scheduleId, bookingId, status: 'BOOKED' },
+                    where: { scheduleId, bookingId, status: 'BOOKED', ...(seatId && { seatId }) },
                });
 
                if (segmentLocks.length > 0) {
@@ -751,6 +752,7 @@ const cancelBooking = async (scheduleId, bookingId, userId) => {
                          DELETE FROM seat_segment_locks
                          WHERE "scheduleId" = ${scheduleId}
                          AND "bookingId" = ${bookingId}
+                         AND (${seatId}::text IS NULL OR "seatId" = ${seatId})
                     `;
 
                     // Recompute seat statuses + aggregates from actual segment lock state
@@ -776,11 +778,13 @@ const cancelBooking = async (scheduleId, bookingId, userId) => {
                     FROM seat_inventories
                     WHERE "scheduleId" = ${scheduleId}
                     AND "bookingId" = ${bookingId}
+                    AND (${seatId}::text IS NULL OR "seatId" = ${seatId})
                     AND status = 'BOOKED'
                     FOR UPDATE NOWAIT
                `;
 
                if (seats.length === 0) {
+                    if (seatId) return { scheduleId, bookingId, releasedSeats: [] };
                     throw new NotFoundError('No booked seats found for this booking');
                }
 
@@ -818,6 +822,7 @@ const cancelBooking = async (scheduleId, bookingId, userId) => {
           }, { timeout: 10000 });
      });
 
+     if (!result.releasedSeats.length) return result;
      try {
           await inventoryProducer.publishSeatAvailabilityUpdated(
                result.scheduleId, result.trainId,

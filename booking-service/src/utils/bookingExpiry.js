@@ -61,6 +61,8 @@ async function cleanExpiredBookings() {
      }
 
      // Allocation failure must never delay cleanup of expiring holds.
+     require('../services/ticketChanges').retryPending().catch(error =>
+          logger.error('Passenger cancellation sweep failed', { error: error.message }));
      require('../services/standby.service').promote().catch(error =>
           logger.error('Standby sweep failed', { error: error.message }));
 

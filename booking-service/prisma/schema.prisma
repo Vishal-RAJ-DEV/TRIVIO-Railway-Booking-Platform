@@ -47,6 +47,7 @@ model TravelAlert {
 }
 
 model Booking {
+  changes        PassengerCancellation[]
   alerts         TravelAlert[]
   pnr            String        @unique @default(dbgenerated("nextval('booking_pnr_seq'::regclass)::text"))
   id             String        @id @default(uuid())
@@ -106,7 +107,26 @@ model WaitEntry {
   @@map("wait_entries")
 }
 
+model PassengerCancellation {
+  passengerId String   @id
+  bookingId   String
+  booking     Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  name        String
+  seatId      String
+  amount      Float
+  released    Boolean  @default(false)
+  requested   Boolean  @default(false)
+  attempts    Int      @default(0)
+  retryAt     DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@index([bookingId])
+  @@index([requested, retryAt])
+}
+
 model BookingSeat {
+  basePrice   Float?
+  quota       String   @default("GENERAL")
   coachCode   String?
   travelClass String?
   berthNumber Int?

@@ -11,6 +11,11 @@ test('authorization, capture, broker retry, duplicate callback and refunds', asy
      const events = [];
      const db = {
           $transaction: fn => fn(db),
+          $queryRaw: async (sql, id) => {
+               assert.match(sql.join('?'), /payment_orders.*FOR UPDATE/);
+               assert.equal(id, order.id);
+               return [{ id }];
+          },
           paymentOrder: {
                findUnique: async () => ({ ...order, refunds: [refund] }),
                updateMany: async ({ where, data }) => {

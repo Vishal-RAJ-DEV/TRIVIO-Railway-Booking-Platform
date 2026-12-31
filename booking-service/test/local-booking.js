@@ -55,8 +55,7 @@ test('local booking, duplicate submission, confirmation, cancellation and releas
                          await prisma.booking.deleteMany({ where: { ...where, id: offer.id } });
                     }
                }
-               const row = await prisma.booking.findFirst({ where: { userId } });
-               if (row) {
+               for (const row of await prisma.booking.findMany({ where: { userId } })) {
                     if (['CONFIRMED', 'PAYMENT_PENDING', 'SEATS_HELD'].includes(row.status)) {
                          await service.cancelBooking(row.id, userId);
                     }
@@ -82,7 +81,7 @@ test('local booking, duplicate submission, confirmation, cancellation and releas
           if (rejectedRefund) throw new Error('Simulated provider rejection');
           return { status: 'INITIATED' };
      });
-     t.mock.method(userClient, 'getUserById', async () => ({ email: 'test@example.invalid', firstName: 'Test' }));
+     t.mock.method(userClient, 'getUserById', async () => ({ email: 'test@example.invalid', offerEmails: true, firstName: 'Test' }));
      t.mock.method(producer, 'sendMessage', async () => {});
 
      if (queueTest) {
@@ -90,7 +89,8 @@ test('local booking, duplicate submission, confirmation, cancellation and releas
           assert.equal(running, false, 'Stop the live booking worker for the isolated queue test');
           assert.equal(await prisma.waitEntry.count({ where: { status: 'WAITING' } }), 0);
      }
-     const coachTest = queueTest || process.env.TEST_COACH === '1';
+     const changeTest = process.env.TEST_CHANGES === '1';
+     const coachTest = changeTest || queueTest || process.env.TEST_COACH === '1';
      const origin = coachTest ? 'NDLS' : 'JP';
      const destination = queueTest ? 'KOTA' : coachTest ? 'MMCT' : 'BTE';
      const params = new URLSearchParams({ from: origin, to: destination, date: departureDates().at(-1) });
@@ -103,6 +103,52 @@ test('local booking, duplicate submission, confirmation, cancellation and releas
      })).seats;
      const seat = (await getSeats()).find(row => row.status === 'AVAILABLE' && (!coachTest || row.coachCode === 'B2'));
      assert.ok(seat);
+     if (changeTest) {
+          const changes = require('../src/services/ticketChanges');
+          const other = (await getSeats()).find(s => s.coachCode === 'B2' && s.status === 'AVAILABLE' && s.seatId !== seat.seatId);
+          const result = await service.createBooking(userId, scheduleId, [seat.seatId, other.seatId],
+               [saved, { ...saved, name: 'Senior Test', age: 60 }], key, from.stationId, to.stationId,
+               from.sequenceNumber, to.sequenceNumber, null, true);
+          assert.equal(result.totalAmount, 2375);
+          await service.handlePaymentSuccess(paymentOrderId, randomUUID(), result.totalAmount);
+          const issued = await service.getBooking(result.bookingId, userId);
+          assert.equal(issued.status, 'CONFIRMED');
+          const passenger = issued.passengers.find(p => p.seatId === other.seatId);
+          await assert.rejects(service.cancelBooking(issued.id, userId, issued.pnr), /newer trip/);
+          await assert.rejects(changes.cancelPassenger(issued.id, first, passenger.id), /not found/i);
+          const cancelled = await changes.cancelPassenger(issued.id, userId, passenger.id);
+          assert.equal(cancelled.amount, 1125);
+          assert.ok(cancelled.requested && cancelled.released);
+          await changes.cancelPassenger(issued.id, userId, passenger.id);
+          assert.equal(paymentClient.initiateRefund.mock.callCount(), 1);
+          const remaining = await service.getBooking(issued.id, userId);
+          assert.equal(remaining.totalAmount, 1250);
+          assert.equal(remaining.passengers.length, 1);
+          assert.equal(remaining.pnr, issued.pnr);
+          assert.equal(remaining.status, 'CONFIRMED');
+          const available = await getSeats();
+          assert.equal(available.find(s => s.seatId === other.seatId).segmentStatus, 'AVAILABLE');
+          assert.equal(available.find(s => s.seatId === seat.seatId).segmentStatus, 'UNAVAILABLE');
+          await assert.rejects(changes.cancelPassenger(issued.id, userId, remaining.passengers[0].id), /last passenger/);
+          const replacementOrder = randomUUID();
+          paymentClient.createPaymentOrder.mock.mockImplementationOnce(async (id, amount) => ({
+               paymentOrderId: replacementOrder, gatewayOrderId: 'test-replacement', amount, currency: 'INR', keyId: 'local',
+          }));
+          params.set('date', departureDates().at(-2));
+          const alternatives = await (await fetch('http://localhost:4002/trains?' + params)).json();
+          const next = alternatives.data.trains.find(train => train.trainNumber === '99007');
+          const nextId = next.schedule.scheduleId;
+          const seats = await inventoryClient.getSeats(nextId, { fromSeq: from.sequenceNumber, toSeq: to.sequenceNumber });
+          const free = seats.seats.find(s => s.segmentStatus === 'AVAILABLE');
+          const replacement = await service.createBooking(userId, nextId, [free.seatId], [saved], randomUUID(),
+               from.stationId, to.stationId, from.sequenceNumber, to.sequenceNumber);
+          await assert.rejects(service.cancelBooking(issued.id, userId, replacement.pnr), /newer trip/);
+          await service.handlePaymentSuccess(replacementOrder, randomUUID(), replacement.totalAmount);
+          await service.cancelBooking(issued.id, userId, replacement.pnr);
+          assert.equal((await service.getBooking(replacement.bookingId, userId)).status, 'CONFIRMED');
+          assert.deepEqual(paymentClient.initiateRefund.mock.calls.map(c => c.arguments[1]), [1125, 1250]);
+          return;
+     }
      const submit = () => service.createBooking(userId, scheduleId, [seat.seatId],
           [saved], key,
           from.stationId, to.stationId, from.sequenceNumber, to.sequenceNumber);
@@ -202,6 +248,7 @@ test('local booking, duplicate submission, confirmation, cancellation and releas
                paymentOrderId: randomUUID(), gatewayOrderId: 'test-' + id, amount, currency: 'INR', keyId: 'local',
           }));
           await Promise.all([standby.promote(), standby.promote()]);
+          assert.equal(producer.sendMessage.mock.calls.filter(call => call.arguments[0] === 'notification.booking-email').length, 1);
           const [entry] = await standby.list(first);
           assert.equal(entry.status, 'OFFERED');
           const alerts = require('../src/services/alert.service');

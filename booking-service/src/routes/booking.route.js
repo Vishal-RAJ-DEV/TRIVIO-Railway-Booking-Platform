@@ -7,6 +7,7 @@ const {
      getBooking,
      getUserBookings,
      cancelBooking,
+     cancelPassenger,
      verifyPayment,
 } = require('../controllers/booking.controller');
 
@@ -24,6 +25,7 @@ router.post('/bookings', getUserContext, createBooking);
 router.get('/bookings', getUserContext, getUserBookings);
 router.get('/bookings/:bookingId', getUserContext, getBooking);
 router.post('/bookings/:bookingId/verify-payment', getUserContext, verifyPayment);
+router.post('/bookings/:bookingId/passengers/:passengerId/cancel', getUserContext, cancelPassenger);
 router.post('/bookings/:bookingId/cancel', getUserContext, cancelBooking);
 
 module.exports = router;

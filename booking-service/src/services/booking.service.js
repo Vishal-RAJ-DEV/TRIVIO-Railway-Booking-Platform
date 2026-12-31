@@ -1,4 +1,5 @@
 const { Prisma } = require('@prisma/client');
+const changes = require('./ticketChanges');
 const { cancellationQuote } = require('./cancellationQuote');
 const prisma = require('../config/prisma');
 const logger = require('../config/logger');
@@ -16,8 +17,8 @@ const { BadRequestError, NotFoundError, ConflictError, StaleStateError } = requi
 // Atomically updates booking status ONLY IF the version hasn't changed since read.
 // Returns the updated booking or throws StaleStateError if another process got there first.
 
-const casUpdateBooking = async (bookingId, expectedVersion, data) => {
-     const result = await prisma.booking.updateMany({
+const casUpdateBooking = async (bookingId, expectedVersion, data, db = prisma) => {
+     const result = await db.booking.updateMany({
           where: { id: bookingId, version: expectedVersion },
           data: { ...data, version: { increment: 1 } },
      });
@@ -36,7 +37,7 @@ const casUpdateBooking = async (bookingId, expectedVersion, data) => {
 const fetchUserForNotification = async (userId) => {
      try {
           const user = await userClient.getUserById(userId);
-          return user ? { email: user.email, firstName: user.firstName, confirmationEmails: user.confirmationEmails } : {};
+          return user ? { email: user.email, firstName: user.firstName, offerEmails: user.offerEmails, confirmationEmails: user.confirmationEmails } : {};
      } catch (err) {
           logger.warn('Failed to enrich booking event with user details', {
                userId,
@@ -90,7 +91,7 @@ const recoverAttempt = async (eventKey, fingerprint, userId) => {
 };
 
 // --- SEGMENT BOOKING: Added fromStationId, toStationId, fromSeq, toSeq params ---
-const createBooking = async (userId, scheduleId, seatIds, passengers, idempotencyKey, fromStationId, toStationId, fromSeq, toSeq, standbyId = null) => {
+const createBooking = async (userId, scheduleId, seatIds, passengers, idempotencyKey, fromStationId, toStationId, fromSeq, toSeq, standbyId = null, senior = false) => {
      // 1. Validate input
      if (!scheduleId || !seatIds || !Array.isArray(seatIds) || seatIds.length === 0) {
           throw new BadRequestError('scheduleId and seatIds (non-empty array) are required');
@@ -107,7 +108,7 @@ const createBooking = async (userId, scheduleId, seatIds, passengers, idempotenc
      passengers = validatePassengers(seatIds, passengers);
      idempotencyKey = digest([userId, idempotencyKey]);
      const eventKey = 'booking:' + idempotencyKey;
-     const fingerprint = digest([scheduleId, seatIds, passengers, fromStationId, toStationId]);
+     const fingerprint = digest([scheduleId, seatIds, passengers, fromStationId, toStationId, ...(senior ? ['SENIOR'] : [])]);
      const previous = await recoverAttempt(eventKey, fingerprint, userId);
      if (previous) return previous;
 
@@ -152,8 +153,9 @@ const createBooking = async (userId, scheduleId, seatIds, passengers, idempotenc
           if (!isAvailable) {
                throw new ConflictError(`Seat #${seat.seatNumber} is not available for this segment`, 'SEATS_UNAVAILABLE');
           }
-          bookingSeats.push(seat);
-          totalAmount += seat.price;
+          const priced = changes.fare(seat, passengers[bookingSeats.length], availability.trainNumber, senior);
+          bookingSeats.push(priced);
+          totalAmount = Math.round((totalAmount + priced.price) * 100) / 100;
      }
 
      // 4. Sort seatIds (deadlock prevention for distributed locks)
@@ -190,6 +192,7 @@ const createBooking = async (userId, scheduleId, seatIds, passengers, idempotenc
                if ((priority?.id || null) !== standbyId) {
                     throw new ConflictError('A waiting passenger has priority. Refresh availability.');
                }
+               await changes.reserveQuota(tx, scheduleId, bookingSeats);
                const row = await tx.booking.create({
                     data: {
                          userId,
@@ -215,7 +218,7 @@ const createBooking = async (userId, scheduleId, seatIds, passengers, idempotenc
                                    seatNumber: seat.seatNumber,
                                    seatType: seat.seatType,
                                    coachCode: seat.coachCode, travelClass: seat.travelClass, berthNumber: seat.berthNumber,
-                                   price: seat.price,
+                                   price: seat.price, basePrice: seat.basePrice, quota: seat.quota,
                               })),
                          },
                          passengers: {
@@ -253,6 +256,15 @@ const createBooking = async (userId, scheduleId, seatIds, passengers, idempotenc
                where: { id: booking.id },
                include: { seats: true, passengers: true },
           });
+
+          if (standbyId && booking.status === 'PAYMENT_PENDING') {
+               const user = await fetchUserForNotification(userId);
+               if (user.offerEmails && user.email) {
+                    await bookingProducer.publishSeatOffer({
+                         email: user.email, bookingId: booking.id, pnr: booking.pnr, expiresAt: booking.lockExpiresAt,
+                    }).catch(() => logger.warn('Seat offer email unavailable', { bookingId: booking.id }));
+               }
+          }
 
           // The order may be resumed through the authenticated booking detail.
           const response = {
@@ -521,10 +533,10 @@ const handlePaymentFailure = async (paymentOrderId, reason) => {
 
 // ─── Cancel Booking ──────────────────────────────────────────────────────────
 
-const cancelBooking = async (bookingId, userId) => {
+const cancelBooking = async (bookingId, userId, replacementPnr) => {
      const booking = await prisma.booking.findUnique({
           where: { id: bookingId },
-          include: { seats: true },
+          include: { seats: true, passengers: true },
      });
 
      if (!booking) {
@@ -535,6 +547,14 @@ const cancelBooking = async (bookingId, userId) => {
           throw new NotFoundError('Booking not found');
      }
 
+     if (booking.status === 'CONFIRMED' && !changes.beforeBoarding(booking)) {
+          throw new ConflictError('Cancellation closes at boarding time');
+     }
+     if (replacementPnr !== undefined) {
+          if (!changes.beforeBoarding(booking) || typeof replacementPnr !== 'string' || !/^\d{10}$/.test(replacementPnr)) {
+               throw new BadRequestError('Enter the replacement PNR');
+          }
+     }
      if (!['CONFIRMED', 'PAYMENT_PENDING', 'SEATS_HELD'].includes(booking.status)) {
           throw new ConflictError(`Booking is already ${booking.status}`);
      }
@@ -550,10 +570,20 @@ const cancelBooking = async (bookingId, userId) => {
 
      // Atomically claim this booking — prevents race with payment webhook or expiry job
      try {
-          await casUpdateBooking(booking.id, booking.version, {
-               status: 'CANCELLING',
-               failureReason: 'user_cancelled',
-          });
+          const claim = { status: 'CANCELLING', failureReason: 'user_cancelled' };
+          if (replacementPnr) {
+               await prisma.$transaction(async tx => {
+                    // Keep the replacement stable until we have claimed the original.
+                    await tx.$queryRaw`SELECT id FROM bookings WHERE pnr = ${replacementPnr} AND "userId" = ${userId} FOR UPDATE`;
+                    const replacement = await tx.booking.findFirst({
+                         where: { pnr: replacementPnr, userId }, include: { passengers: true },
+                    });
+                    changes.checkReplacement(booking, replacement);
+                    await casUpdateBooking(booking.id, booking.version, claim, tx);
+               });
+          } else {
+               await casUpdateBooking(booking.id, booking.version, claim);
+          }
      } catch (error) {
           if (error.code === 'STALE_STATE') {
                // Re-read to give user accurate error
@@ -656,6 +686,7 @@ const getBooking = async (bookingId, userId) => {
           where: { id: bookingId },
           include: {
                seats: { orderBy: { seatNumber: 'asc' } },
+               changes: { orderBy: { createdAt: 'asc' } },
                passengers: true,
           },
      });
@@ -695,7 +726,10 @@ const getBooking = async (bookingId, userId) => {
           } : null,
           id: booking.id,
           pnr: booking.pnr,
-          cancellationQuote: cancellationQuote(booking, payment),
+          changes: booking.changes,
+          canChange: Boolean(changes.beforeBoarding(booking)),
+          cancellationQuote: booking.status === 'CONFIRMED' && !changes.beforeBoarding(booking)
+               ? null : cancellationQuote(booking, payment),
           status: booking.status,
           scheduleId: booking.scheduleId,
           trainId: booking.trainId,
@@ -716,7 +750,7 @@ const getBooking = async (bookingId, userId) => {
                seatNumber: s.seatNumber,
                seatType: s.seatType,
                coachCode: s.coachCode, travelClass: s.travelClass, berthNumber: s.berthNumber,
-               price: s.price,
+               price: s.price, basePrice: s.basePrice, quota: s.quota,
           })),
           passengers: booking.passengers.map(p => ({
                id: p.id,

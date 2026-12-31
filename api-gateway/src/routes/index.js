@@ -190,6 +190,13 @@ router.post(
 );
 
 router.post(
+     '/bookings/bookings/:bookingId/passengers/:passengerId/cancel',
+     requireAuth,
+     combinedRateLimit(),
+     bookingServiceProxy
+);
+
+router.post(
      '/bookings/bookings/:bookingId/cancel',
      requireAuth,
      combinedRateLimit(),
