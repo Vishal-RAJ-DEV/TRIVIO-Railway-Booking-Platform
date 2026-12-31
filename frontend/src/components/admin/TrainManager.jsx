@@ -4,6 +4,7 @@ import { useToast } from '../ui/Toast';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import Select from '../ui/Select';
+import CoachPlan, { newCoach } from './CoachPlan';
 import { SEAT_TYPES } from '../../utils/constants';
 
 const seatTypeOptions = SEAT_TYPES.map((t) => ({ value: t, label: t.replace('_', ' ') }));
@@ -14,6 +15,8 @@ export default function TrainManager() {
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({ trainNumber: '', trainName: '', coachName: '' });
   const [seatRows, setSeatRows] = useState([{ seatNumber: '', seatType: 'LOWER', price: '' }]);
+  const [usePlan, setUsePlan] = useState(false);
+  const [coaches, setCoaches] = useState([newCoach()]);
   const showToast = useToast();
 
   const fetchTrains = async () => {
@@ -47,9 +50,14 @@ export default function TrainManager() {
         seatType: r.seatType,
         price: parseFloat(r.price),
       }));
-      await adminApi.createTrain({ ...form, seats, reason: new FormData(e.currentTarget).get('reason') });
+      const layout = usePlan ? {
+        coachName: coaches.map(c => c.coachCode).join(' / '),
+        coaches: coaches.map(c => ({ ...c, price: Number(c.price), bays: Number(c.bays) })),
+      } : { seats };
+      await adminApi.createTrain({ ...form, ...layout, reason: new FormData(e.currentTarget).get('reason') });
       showToast('Train created!', 'success');
       setForm({ trainNumber: '', trainName: '', coachName: '' });
+      setCoaches([newCoach()]);
       setSeatRows([{ seatNumber: '', seatType: 'LOWER', price: '' }]);
       fetchTrains();
     } catch (err) {
@@ -66,13 +74,18 @@ export default function TrainManager() {
         <div className="grid sm:grid-cols-3 gap-3 mb-4">
           <Input label="Train Number" value={form.trainNumber} onChange={(e) => setForm({ ...form, trainNumber: e.target.value })} required />
           <Input label="Train Name" value={form.trainName} onChange={(e) => setForm({ ...form, trainName: e.target.value })} required />
-          <Input label="Coach Name" value={form.coachName} onChange={(e) => setForm({ ...form, coachName: e.target.value })} required />
+          {!usePlan && <Input label="Coach Name" value={form.coachName} onChange={(e) => setForm({ ...form, coachName: e.target.value })} required />}
         </div>
 
+        <label className="flex gap-2 mb-4 items-center">
+          <input type="checkbox" checked={usePlan} onChange={e => setUsePlan(e.target.checked)} />
+          Generate berths by coach and travel class
+        </label>
+        {usePlan ? <CoachPlan coaches={coaches} onChange={setCoaches} /> : <>
         <h4 className="text-sm font-medium mb-2">Seats</h4>
         <div className="space-y-2 mb-4">
           {seatRows.map((row, i) => (
-            <div key={i} className="flex gap-2 items-end">
+            <div key={i} className="flex flex-wrap gap-2 items-end">
               <Input label={i === 0 ? 'Seat #' : undefined} type="number" value={row.seatNumber} onChange={(e) => updateSeatRow(i, 'seatNumber', e.target.value)} placeholder="#" required className="w-24" />
               <Select label={i === 0 ? 'Type' : undefined} value={row.seatType} onChange={(e) => updateSeatRow(i, 'seatType', e.target.value)} options={seatTypeOptions} className="w-36" />
               <Input label={i === 0 ? 'Price' : undefined} type="number" value={row.price} onChange={(e) => updateSeatRow(i, 'price', e.target.value)} placeholder="Price" required className="w-28" />
@@ -82,8 +95,9 @@ export default function TrainManager() {
             </div>
           ))}
         </div>
-        <div className="flex gap-3">
-          <Button type="button" variant="secondary" onClick={addSeatRow}>+ Add Seat</Button>
+        <Button type="button" variant="secondary" onClick={addSeatRow}>+ Add Seat</Button>
+        </>}
+        <div className="flex flex-wrap gap-3 mt-4">
           <label className="block text-sm">Reason for adding this train<input name="reason" required minLength={3} maxLength={500} className="input-field" /></label>
           <Button type="submit" loading={creating}>Create Train</Button>
         </div>

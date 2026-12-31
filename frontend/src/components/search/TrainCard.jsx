@@ -1,3 +1,4 @@
+import { classNames } from '../../utils/coaches';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store';
 import { formatSeatType, formatCurrency, formatDate } from '../../utils/format';
@@ -9,10 +10,11 @@ export default function TrainCard({ train, detail = false }) {
   const { schedule, from, to, available, minFare, duration, dayChange, date } = train;
   const query = new URLSearchParams({ from: from.code, to: to.code, date, schedule: schedule.scheduleId });
 
-  function choose() {
+  function choose(travelClass) {
     const params = new URLSearchParams({
       from: from.stationId, to: to.stationId, date: schedule.departureDate.slice(0, 10),
     });
+    if (travelClass) params.set('class', travelClass);
     const path = '/seats/' + schedule.scheduleId + '?' + params;
     navigate(isAuthenticated ? path : '/login?redirect=' + encodeURIComponent(path));
   }
@@ -34,14 +36,19 @@ export default function TrainCard({ train, detail = false }) {
         <p className="train-station">{to.name} · {to.code}</p></div>
     </div>
     <div className="flex flex-wrap gap-2 my-4">
-      {train.berths.map(row => <span key={row.seatType} className="bg-cream-100 rounded-lg px-3 py-2 text-xs">
+      {train.classes?.length ? train.classes.map(row => <button key={row.travelClass} disabled={!row.available}
+        className="rounded-xl border bg-cream-100 p-3 text-left hover:border-primary-600 disabled:opacity-60"
+        onClick={() => choose(row.travelClass)}>
+        <span className="font-bold">{classNames[row.travelClass]} ({row.travelClass})</span>
+        <span className="block text-sm mt-1">{row.available ? row.available + ' available - ' + formatCurrency(row.minFare) : 'Sold out'}</span>
+      </button>) : train.berths.map(row => <span key={row.seatType} className="bg-cream-100 rounded-lg px-3 py-2 text-xs">
         {formatSeatType(row.seatType)} <b>{row.available}</b>{row.minFare != null && ' · ' + formatCurrency(row.minFare)}
       </span>)}
     </div>
     <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-4 font-bold">
       {available == null ? 'Seat counts unavailable' : available === 0 ? 'Sold out' :
         <span className="text-green-800">{available} available · from {formatCurrency(minFare)} per seat</span>}
-      <button disabled={!available} className="btn-primary" onClick={choose}>Choose seats →</button>
+      <button disabled={!available} className="btn-primary" onClick={() => choose()}>Choose seats →</button>
     </div>
   </article>;
 }

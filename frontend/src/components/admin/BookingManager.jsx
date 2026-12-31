@@ -1,3 +1,4 @@
+import { seatLabel } from '../../utils/coaches';
 import { Link } from 'react-router-dom';
 import { Action, BookingRow, Directory, Pending, useRecord } from './StaffPanel';
 import JourneyTimes from '../booking/JourneyTimes';
@@ -20,7 +21,7 @@ export default function BookingManager({ id }) {
       <BookingRow row={booking} />
       <Link className="inline-block underline" to={'/admin/users/' + booking.userId}>View account</Link>
       <JourneyTimes journey={booking.journey} />
-      <p>Seats · {booking.seats.map(s => '#' + s.seatNumber + ' ' + s.seatType).join(', ')}</p>
+      <p>Seats · {booking.seats.map(s => '#' + seatLabel(s) + ' ' + s.seatType).join(', ')}</p>
       <p>Payment · {booking.payment?.status || 'No order'}</p>
       {booking.payment?.refunds.map((refund, i) => <p key={i}>Refund · {formatCurrency(refund.amount)} · {refund.status}</p>)}
     </div>

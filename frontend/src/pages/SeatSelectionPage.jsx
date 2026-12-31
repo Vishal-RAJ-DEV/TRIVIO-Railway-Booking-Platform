@@ -7,6 +7,8 @@ import { useBookingStore } from '../store/booking.store';
 import { useToast } from '../components/ui/Toast';
 import AvailabilitySummary from '../components/seats/AvailabilitySummary';
 import SeatFilters from '../components/seats/SeatFilters';
+import { groupCoaches } from '../utils/coaches';
+import CoachPicker from '../components/seats/CoachPicker';
 import SeatGrid from '../components/seats/SeatGrid';
 import SeatLegend from '../components/seats/SeatLegend';
 import SelectionSummary from '../components/seats/SelectionSummary';
@@ -31,6 +33,7 @@ export default function SeatSelectionPage() {
   const [availability, setAvailability] = useState(null);
   const [seats, setSeats] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [coachCode, setCoachCode] = useState('');
   const [filter, setFilter] = useState(() => useAuthStore.getState().user?.preferredBerth || null);
 
   useEffect(() => {
@@ -80,7 +83,12 @@ export default function SeatSelectionPage() {
     </section>
   );
 
-  const filteredSeats = filter ? seats.filter((s) => s.seatType === filter) : seats;
+  const coaches = groupCoaches(seats);
+  const requested = coaches.filter(c => c.travelClass === params.get('class'));
+  const coach = coaches.find(c => c.coachCode === coachCode) || requested.find(c => c.available)
+    || requested[0] || coaches.find(c => c.available) || coaches[0];
+  const visible = coach?.seats || seats;
+  const activeFilter = visible.some(s => s.seatType === filter) ? filter : null;
 
   if (loading) {
     return (
@@ -95,14 +103,15 @@ export default function SeatSelectionPage() {
       <div className="mb-6"><span className="eyebrow">Your next step</span><h1 className="section-heading mt-2">Choose your seats</h1><p className="mt-2 text-sm text-gray-500">{selectedTrain?.trainName || "Your selected train"} · {selectedTrain?.from?.name} to {selectedTrain?.to?.name}. Seats are held after review.</p></div>
       <AvailabilitySummary availability={availability} train={selectedTrain} onRefresh={() => setRetry(n => n + 1)} />
 
+      {coach && <CoachPicker coaches={coaches} active={coach} selectedSeats={selectedSeats} onChange={setCoachCode} />}
       <div className="card">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-3">
           <h3 className="text-lg font-semibold">Select Seats</h3>
           <SeatLegend />
         </div>
 
-        <SeatFilters activeFilter={filter} onChange={setFilter} />
-        <SeatGrid seats={filteredSeats} selectedSeats={selectedSeats} onToggleSeat={handleToggleSeat} />
+        <SeatFilters types={coach && [...new Set(visible.map(s => s.seatType))]} activeFilter={activeFilter} onChange={setFilter} />
+        <SeatGrid seats={visible} filter={activeFilter} selectedSeats={selectedSeats} onToggleSeat={handleToggleSeat} />
       </div>
 
       <SelectionSummary />

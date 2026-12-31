@@ -1,3 +1,4 @@
+import { seatLabel } from '../../utils/coaches';
 import Input from '../ui/Input';
 import Select from '../ui/Select';
 import { formatSeatType } from '../../utils/format';
@@ -12,7 +13,7 @@ export default function PassengerForm({ index, seat, register, errors }) {
   return (
     <div className="bg-gray-50 rounded-lg p-4">
       <p className="text-sm font-semibold text-primary-900 mb-3">
-        Passenger {index + 1} — Seat #{seat.seatNumber} ({formatSeatType(seat.seatType)})
+        Passenger {index + 1} — Seat #{seatLabel(seat)} ({formatSeatType(seat.seatType)})
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <Input

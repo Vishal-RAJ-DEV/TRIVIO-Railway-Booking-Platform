@@ -1,3 +1,4 @@
+import { seatLabel } from '../utils/coaches';
 import { Link, useParams } from 'react-router-dom';
 import { useBookingPolling } from '../hooks/useBookingPolling';
 import { useAuthStore } from '../store/auth.store';
@@ -30,6 +31,7 @@ export default function TravelDocumentPage({ receipt = false }) {
           <p className="my-5 font-bold">{booking.trainNumber} · {booking.trainName}</p>
           {booking.journey ? <JourneyTimes journey={booking.journey} hindi={hindi} /> : <p>Origin date · {formatDate(booking.departureDate)}</p>}
           {receipt ? <>
+            {booking.seats?.filter(s => s.coachCode).map(s => <p key={s.seatId}>{seatLabel(s)} ({s.travelClass}) - {formatCurrency(s.price)}</p>)}
             <p>{label('Payment', 'भुगतान')} · {payment.reference}</p>
             <p className="my-2 font-semibold">{booking.paymentStatus.replaceAll('_', ' ')}</p>
             {payment.refunds.map((refund, index) => <p key={index} className="border-t py-3">
@@ -39,7 +41,7 @@ export default function TravelDocumentPage({ receipt = false }) {
             const seat = booking.seats.find(row => row.seatId === person.seatId);
             return <div key={person.id} className="flex flex-wrap justify-between gap-2 border-t py-4">
               <span><strong>{person.name}</strong> · {person.age} · {person.gender}</span>
-              <span>{label('Seat', 'सीट')} {seat ? '#' + seat.seatNumber + ' · ' + formatSeatType(seat.seatType) : '—'}</span>
+              <span>{label('Seat', 'सीट')} {seat ? '#' + seatLabel(seat) + (seat.travelClass ? ' (' + seat.travelClass + ')' : '') + ' · ' + formatSeatType(seat.seatType) : '—'}</span>
             </div>;
           })}
           <div className="flex justify-between border-t border-dashed pt-5 mt-4 font-bold">

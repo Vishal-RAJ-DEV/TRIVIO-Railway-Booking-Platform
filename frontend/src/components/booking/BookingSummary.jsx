@@ -1,3 +1,4 @@
+import { seatLabel } from '../../utils/coaches';
 import { formatCurrency, formatSeatType, formatDate } from '../../utils/format';
 
 export default function BookingSummary({ train, seats, totalPrice, departureDate }) {
@@ -25,7 +26,7 @@ export default function BookingSummary({ train, seats, totalPrice, departureDate
         <tbody>
           {seats.map((s) => (
             <tr key={s.seatId} className="border-b border-gray-50">
-              <td className="py-2">{s.seatNumber}</td>
+              <td className="py-2">{seatLabel(s)} {s.travelClass && <small>({s.travelClass})</small>}</td>
               <td className="py-2">{formatSeatType(s.seatType)}</td>
               <td className="py-2 text-right">{formatCurrency(s.price)}</td>
             </tr>

@@ -1,3 +1,4 @@
+import { seatLabel } from '../utils/coaches';
 import { useMemo, useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
@@ -60,7 +61,7 @@ export default function BookingPage() {
         {review && (
           <div className="card mb-5">
             {review.map((p, index) => (
-              <p key={seats[index].seatId} className="py-2">Seat {seats[index].seatNumber} &middot; {p.name} &middot; {p.age} &middot; {p.gender}</p>
+              <p key={seats[index].seatId} className="py-2">Seat {seatLabel(seats[index])} &middot; {p.name} &middot; {p.age} &middot; {p.gender}</p>
             ))}
             <button type="button" disabled={isSubmitting} className="my-3 underline" onClick={() => setReview(null)}>Edit passengers</button>
             <p className="text-sm text-gray-600">Continue to request a temporary hold. Your ticket is confirmed only after payment and seat confirmation.</p>

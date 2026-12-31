@@ -1,3 +1,4 @@
+import { seatLabel } from '../utils/coaches';
 import { Link } from 'react-router-dom';
 import JourneyTimes from '../components/booking/JourneyTimes';
 import PaymentButton from '../components/booking/PaymentButton';
@@ -137,7 +138,7 @@ export default function BookingDetailPage() {
           <tbody>
             {booking.seats?.map((s) => (
               <tr key={s.seatId} className="border-b border-gray-50">
-                <td className="py-2">{s.seatNumber}</td>
+                <td className="py-2">{seatLabel(s)} {s.travelClass && <small>({s.travelClass})</small>}</td>
                 <td className="py-2">{formatSeatType(s.seatType)}</td>
                 <td className="py-2 text-right">{formatCurrency(s.price)}</td>
               </tr>
@@ -162,7 +163,7 @@ export default function BookingDetailPage() {
             <tbody>
               {booking.passengers.map((p, i) => (
                 <tr key={p.id || i} className="border-b border-gray-50">
-                  <td className="py-2">Seat {booking.seats.find(s => s.seatId === p.seatId)?.seatNumber ?? '-'}</td>
+                  <td className="py-2">Seat {seatLabel(booking.seats.find(s => s.seatId === p.seatId))}</td>
                   <td className="py-2 [overflow-wrap:anywhere]">{p.name}</td>
                   <td className="py-2">{p.age}</td>
                   <td className="py-2">{p.gender}</td>
