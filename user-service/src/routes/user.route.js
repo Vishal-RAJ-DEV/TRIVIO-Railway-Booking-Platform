@@ -13,6 +13,8 @@ router.get("/internal/:userId", internalAuth, getUserInternal);
 
 const account = require('../controllers/account.controller');
 router.use(getUserContext);
+router.get('/help', account.requests);
+router.post('/help', account.ask);
 router.get('/travel-saves', account.travelSaves);
 router.post('/travel-saves', account.saveTravel);
 router.delete('/travel-saves/:id', account.removeTravel);

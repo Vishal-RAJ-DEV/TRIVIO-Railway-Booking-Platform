@@ -6,6 +6,8 @@ const filters = {
      berth: ['LOWER', 'MIDDLE', 'UPPER', 'SIDE_LOWER', 'SIDE_UPPER'],
      period: ['0', '1', '2', '3'],
      available: ['1'],
+     budget: ['500', '1000', '1500', '2000'],
+     party: ['2', '3', '4', '5', '6'],
 };
 
 function normalize(input) {

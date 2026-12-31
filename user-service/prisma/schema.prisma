@@ -26,11 +26,26 @@ model User {
   AuthProviders      AuthProvider[]
   access             AccountAccess?
   passengers         SavedPassenger[]
+  requests           HelpRequest[]
   travelSaves        TravelSave[]
   preferredBerth     String?
   language           String           @default("en")
   offerEmails        Boolean          @default(false)
   confirmationEmails Boolean          @default(true)
+}
+
+model HelpRequest {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category  String
+  message   String
+  reply     String?
+  createdAt DateTime  @default(now())
+  repliedAt DateTime?
+
+  @@index([userId, createdAt])
+  @@index([repliedAt, createdAt])
 }
 
 model TravelSave {

@@ -6,6 +6,10 @@ const { protectedId, staffUser, payments } = require('../services/staff.service'
 const ok = data => ({ success: true, data });
 router.get('/access', staff(null, ({ role, permissions }) => ({ success: true, isAdmin: true, role, permissions })));
 
+router.get('/help', staff('notes.write', ({ call, req }) => call('USER', '/staff/help', { params: req.query })));
+router.post('/help/:id', staff('notes.write', ({ call, req, target }) =>
+     call('USER', '/staff/help/' + target, { method: 'POST', data: { reply: req.body.reply } }), 'ANSWER_REQUEST'));
+
 router.get('/users', staff('users.read', async ({ call, req }) => {
      const page = (await call('USER', '/staff/users', { params: req.query })).data;
      return ok({ ...page, items: page.items.map(staffUser) });
