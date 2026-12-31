@@ -27,6 +27,20 @@ it('blocks a direct navigation outside staff scope before any data request', asy
   await screen.findByRole('alert');
   expect(read).not.toHaveBeenCalled();
   expect(screen.queryByText('Refunds')).toBeNull();
+  expect(screen.queryByText('Diagnostics')).toBeNull();
+});
+
+it('displays gateway metrics only to administrators with audit permission', async () => {
+  const read = vi.spyOn(adminApi, 'read').mockResolvedValue({
+    uptime: 120, circuits: [{ service: 'booking-service', state: 'HALF_OPEN' }],
+    routes: [{ route: 'GET /bookings/:id', requests: 12, errors: 2, throttled: 1, averageMs: 15, maxMs: 65 }],
+    stations: { hits: 3, misses: 2, joined: 1, failures: 0 },
+  });
+  mount('/admin/diagnostics', ['audit.read']);
+  await screen.findByText('HALF OPEN');
+  expect(screen.getByText('GET /bookings/:id')).toBeTruthy();
+  click('Refresh metrics');
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
 });
 
 it('keeps account interventions hidden from support', async () => {

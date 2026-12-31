@@ -20,6 +20,11 @@ const staff = { role: 'SUPPORT', permissions: ['users.read', 'bookings.read', 'n
 const fixtures = {
   '/api/users/user/profile': { data: { id: 'sample', firstName: 'Test', lastName: 'User' } },
   '/api/admins/access': staff,
+  '/api/admins/diagnostics': { data: {
+    uptime: 75, circuits: [{ service: 'booking-service', state: 'CLOSED' }],
+    stations: { hits: 2, misses: 1, joined: 0, failures: 0 },
+    routes: [{ route: 'GET /bookings/bookings/:bookingId', requests: 50, errors: 0, throttled: 1, averageMs: 30, maxMs: 70 }],
+  } },
   '/api/admins/help': { data: { total: 0, items: [] } },
   '/api/users/user/help': { data: { total: 0, items: [] } },
   '/api/admins/bookings': { data: { items: [], total: 0, totalPages: 0 } },
@@ -46,6 +51,9 @@ try {
     if (!fixtures[url.pathname] || route.request().method() !== 'GET') {
       failures.push('Unexpected request ' + url.pathname);
       return route.abort();
+    }
+    if (url.pathname === '/api/admins/access' && new URL(page.url()).pathname === '/admin/diagnostics') {
+      return route.fulfill({ json: { role: 'ADMINISTRATOR', permissions: ['audit.read'] } });
     }
     return route.fulfill({ json: fixtures[url.pathname] });
   });
@@ -85,7 +93,7 @@ try {
   }
 
   for (const width of [640, 320]) {
-    for (const path of ['/', '/search', '/account/profile', '/account', '/forgot-password', '/inbox', '/saved', '/bookings', '/admin', '/admin/help', '/help', '/help?tab=support',
+    for (const path of ['/', '/search', '/account/profile', '/account', '/forgot-password', '/inbox', '/saved', '/bookings', '/admin', '/admin/help', '/admin/diagnostics', '/help', '/help?tab=support',
       '/bookings/' + id + '/ticket', '/bookings/' + id + '/receipt', '/bookings/' + id]) await check(path, width);
   }
   const key = name => page.keyboard.press(name);

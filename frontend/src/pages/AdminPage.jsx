@@ -1,4 +1,5 @@
 import { Link, NavLink, useOutletContext, useParams } from 'react-router-dom';
+import Diagnostics from '../components/admin/Diagnostics';
 import { Requests } from './HelpPage';
 import { Activity } from '../components/admin/Operations';
 import StationManager from '../components/admin/StationManager';
@@ -16,6 +17,7 @@ const sections = [
   ['schedules', 'Schedules', 'railway.manage'], ['stations', 'Stations', 'railway.manage'],
   ['trains', 'Trains', 'railway.manage'], ['routes', 'Routes', 'railway.manage'],
   ['payments', 'Payments', 'payments.read'], ['refunds', 'Refunds', 'refunds.retry'],
+  ['diagnostics', 'Diagnostics', 'audit.read'],
   ['roles', 'Roles', 'users.manage'], ['audit', 'Audit history', 'audit.read'],
 ];
 
@@ -76,6 +78,7 @@ export default function AdminPage() {
           {section === 'bookings' && <BookingManager id={id} />}
           {section === 'payments' && <PaymentManager />}
           {section === 'refunds' && <PaymentManager refunds />}
+          {section === 'diagnostics' && <Diagnostics />}
           {section === 'audit' && <Audit />}
           {section === 'stations' && <StationManager />}
           {section === 'trains' && <TrainManager />}
