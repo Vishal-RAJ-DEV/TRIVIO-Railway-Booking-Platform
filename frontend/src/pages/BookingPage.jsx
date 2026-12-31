@@ -1,5 +1,5 @@
 import { seatLabel } from '../utils/coaches';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useBookingStore } from '../store/booking.store';
@@ -13,6 +13,7 @@ import { formatCurrency } from '../utils/format';
 
 export default function BookingPage() {
   const navigate = useNavigate();
+  const [createdBooking, setCreatedBooking] = useState(null);
   const { selectedTrain: train, scheduleId, selectedSeats, reset } = useBookingStore();
   const userId = useAuthStore(s => s.user.id);
   const seats = useMemo(() => Array.from(selectedSeats.values()), [selectedSeats]);
@@ -21,6 +22,12 @@ export default function BookingPage() {
   const [error, setError] = useState('');
   const { register, setValue, handleSubmit, formState: { errors, isSubmitting } } = useForm();
 
+  // Commit the destination before clearing seats so the empty-selection guard cannot redirect a new hold.
+  useEffect(() => {
+    if (createdBooking) reset();
+  }, [createdBooking, reset]);
+
+  if (createdBooking) return <Navigate replace to={'/bookings/' + createdBooking} />;
   if (!seats.length || !train?.from || !train?.to) return <Navigate replace to="/bookings" />;
   const base = seats.reduce((sum, seat) => sum + seat.price, 0);
   const fares = seats.map((seat, index) => senior && review?.[index]?.age >= 60
@@ -45,8 +52,7 @@ export default function BookingPage() {
         scheduleId, seatIds, ...(senior && { senior }), passengers: review, idempotencyKey: key, fromStationId, toStationId,
       });
       sessionStorage.removeItem('trivio.attempt');
-      reset();
-      navigate('/bookings/' + data.bookingId, { replace: true });
+      setCreatedBooking(data.bookingId);
     } catch (err) {
       setError(err.message || 'Check My Bookings before trying again.');
     }
