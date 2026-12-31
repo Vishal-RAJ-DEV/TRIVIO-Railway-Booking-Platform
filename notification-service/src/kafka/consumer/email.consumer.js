@@ -78,7 +78,7 @@ class EmailConsumer {
           }
 
           await emailService.sendOtpEmail(email, otp, ttlMinutes || 5, data.purpose);
-          logger.info(`OTP email sent to ${email}`);
+          logger.info(`OTP email sent`);
      }
 
      async handleWelcomeEmail(data) {
@@ -89,7 +89,7 @@ class EmailConsumer {
           }
 
           await emailService.sendWelcomeEmail(email, firstName);
-          logger.info(`Welcome email sent to ${email}`);
+          logger.info(`Welcome email sent`);
      }
 
      async handleBookingConfirmed(data) {
@@ -101,7 +101,7 @@ class EmailConsumer {
           }
 
           await emailService.sendBookingConfirmedEmail(email, data);
-          logger.info(`Booking confirmed email sent to ${email}`, { bookingId });
+          logger.info(`Booking confirmed email sent`, { bookingId });
      }
 
      async handleBookingFailed(data) {
@@ -113,7 +113,7 @@ class EmailConsumer {
           }
 
           await emailService.sendBookingFailedEmail(email, data);
-          logger.info(`Booking failed email sent to ${email}`, { bookingId });
+          logger.info(`Booking failed email sent`, { bookingId });
      }
 
      async handleBookingCancelled(data) {
@@ -125,7 +125,7 @@ class EmailConsumer {
           }
 
           await emailService.sendBookingCancelledEmail(email, data);
-          logger.info(`Booking cancelled email sent to ${email}`, { bookingId });
+          logger.info(`Booking cancelled email sent`, { bookingId });
      }
 
      async stop() {

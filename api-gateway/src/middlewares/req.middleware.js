@@ -1,19 +1,4 @@
 const logger = require('../config/logger');
+const { requestLog } = require('../../../shared/utils/requestLog');
 
-const reqLogger = (req, res, next) => {
-     logger.debug(`[${req.method}] ${req.originalUrl}`);
-     const start = Date.now();
-
-     res.on('finish', () => {
-          const duration = Date.now() - start;
-          logger.info(
-               `[${req.method}] ${req.originalUrl} - status: ${res.statusCode} - ${duration}ms`
-          );
-     });
-
-     next();
-};
-
-module.exports = {
-     reqLogger,
-};
+module.exports = { reqLogger: requestLog(logger, true) };

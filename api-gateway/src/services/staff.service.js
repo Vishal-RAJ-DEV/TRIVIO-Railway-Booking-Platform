@@ -1,3 +1,4 @@
+const { requestId } = require('../../../shared/utils/requestLog');
 const axios = require('axios');
 const { config } = require('../config');
 const { ServiceUnavailableError } = require('../utils/error');
@@ -8,7 +9,7 @@ async function callService(actorId, service, path, options = {}) {
      if (!config.INTERNAL_SERVICE_KEY) throw new ServiceUnavailableError('Staff access is not configured');
      const response = await axios({
           baseURL: config.SERVICES[service + '_SERVICE_URL'], url: path, timeout: 12000, maxRedirects: 0,
-          headers: { 'x-user-id': actorId, 'x-internal-service-key': config.INTERNAL_SERVICE_KEY },
+          headers: { 'x-request-id': requestId(), 'x-user-id': actorId, 'x-internal-service-key': config.INTERNAL_SERVICE_KEY },
           ...options,
      });
      return response.data;

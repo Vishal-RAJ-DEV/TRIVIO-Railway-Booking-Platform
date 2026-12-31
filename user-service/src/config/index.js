@@ -29,6 +29,8 @@ const config = {
 }
 
 
+require('../../../shared/utils/productionSecrets').requireProductionSecrets(process.env, ['OTP_HMAC_SECRET']);
+
 if (!config.GOOGLE_CLIENT_ID) {
   throw new Error("GOOGLE_CLIENT_ID environment variable is required");
 }

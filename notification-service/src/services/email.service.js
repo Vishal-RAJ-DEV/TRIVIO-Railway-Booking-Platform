@@ -22,15 +22,13 @@ class EmailService {
      async sendWithRetry(msg, retries = 0) {
           try {
                await sgMail.send(msg);
-               logger.info(`Email sent successfully to ${msg.to}`, {
+               logger.info('Email sent successfully', {
                     subject: msg.subject,
                     attempt: retries + 1
                });
                return { success: true };
           } catch (error) {
                logger.error(`Email sending failed (attempt ${retries + 1}/${this.maxRetries})`, {
-                    to: msg.to,
-                    error: error.message,
                     code: error.code,
                });
 

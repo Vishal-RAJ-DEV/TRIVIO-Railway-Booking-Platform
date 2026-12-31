@@ -1,3 +1,5 @@
+const { redis } = require('../config/redis');
+const stations = require('./stationCache').stationCache(redis);
 const axios = require('axios');
 const { config } = require('../config');
 const { ServiceUnavailableError, GatewayTimeoutError } = require('../utils/error');
@@ -18,6 +20,7 @@ class CircuitBreaker {
      }
 
      async execute(request) {
+          if (this.state === 'HALF_OPEN') throw new ServiceUnavailableError('Service is recovering');
           if (this.state === 'OPEN') {
                if (Date.now() < this.nextAttempt) {
                     throw new ServiceUnavailableError(
@@ -31,7 +34,8 @@ class CircuitBreaker {
 
           try {
                const response = await request();
-               this.onSuccess();
+               if (response?.status >= 500) this.onFailure();
+               else this.onSuccess();
                return response;
           } catch (err) {
                this.onFailure();
@@ -85,7 +89,6 @@ const circuitBreakers = {
  */
 async function forwardRequest(serviceUrl, path, method, data, headers, circuitBreaker) {
      const url = `${serviceUrl}${path}`;
-     logger.info(url);
      // http://localhost:4001/auth/login
      const requestConfig = {
           method,
@@ -114,7 +117,7 @@ async function forwardRequest(serviceUrl, path, method, data, headers, circuitBr
           requestConfig.params = data;
      }
 
-     logger.debug(`Forwarding ${method} ${url}`, {
+     logger.debug('Forwarding ' + method, {
           hasData: !!data,
           timeout: config.SERVICE_TIMEOUT_MS,
      });
@@ -122,7 +125,7 @@ async function forwardRequest(serviceUrl, path, method, data, headers, circuitBr
      try {
           const response = await circuitBreaker.execute(() => axios(requestConfig));
 
-          logger.debug(`Response from ${url}:`, {
+          logger.debug('Upstream response', {
                status: response.status,
                statusText: response.statusText,
           });
@@ -136,23 +139,21 @@ async function forwardRequest(serviceUrl, path, method, data, headers, circuitBr
           logger.error(`Error forwarding to ${serviceUrl}:`, {
                message: err.message,
                code: err.code,
-               url: url,
                method: method,
                timeout: config.SERVICE_TIMEOUT_MS,
           });
 
           if (err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT') {
-               throw new GatewayTimeoutError(`Request to ${serviceUrl} timed out after ${config.SERVICE_TIMEOUT_MS}ms`);
+               throw new GatewayTimeoutError('Upstream request timed out');
           }
 
           if (err.code === 'ECONNREFUSED') {
-               throw new ServiceUnavailableError(`Cannot connect to ${serviceUrl}. Service may be down.`);
+               throw new ServiceUnavailableError('Service temporarily unavailable');
           }
 
           if (err.response) {
                logger.error(`Service error from ${serviceUrl}:`, {
                     status: err.response.status,
-                    data: err.response.data,
                });
 
                return {
@@ -163,8 +164,7 @@ async function forwardRequest(serviceUrl, path, method, data, headers, circuitBr
           }
 
           // Network error or downstream service unavailable
-          logger.error(`Network error while calling ${serviceUrl}:`, err.message);
-          throw new ServiceUnavailableError(`Service temporarily unavailable: ${err.message}`);
+          throw new ServiceUnavailableError('Service temporarily unavailable');
      }
 }
 
@@ -183,32 +183,34 @@ function createProxy(serviceName, serviceUrl) {
                // Extract path (remove /api prefix only)
                // Gateway: /api/users/auth/login -> Service: /auth/login
                // Gateway: /api/users/user/profile -> Service: /user/profile
-               logger.info(req.path);
                const pathParts = req.path.split('/').filter(Boolean);
-               logger.info(pathParts);
                // Remove 'users' (first part), keep the rest
                // ['users', 'auth', 'login'] -> ['auth', 'login'] -> '/auth/login'
                const servicePath = '/' + pathParts.slice(1).join('/');
-               logger.info(servicePath);
 
-               const result = await forwardRequest(
+               const autocomplete = serviceName === 'searchService' && req.route.path === '/search/autocomplete';
+               const result = autocomplete ? await stations.lookup(req.query.q, prefix =>
+                    forwardRequest(serviceUrl, '/autocomplete', 'GET', { q: prefix },
+                         { 'x-request-id': req.headers['x-request-id'] }, circuitBreaker)
+               ) : await forwardRequest(
                     serviceUrl,
                     servicePath + (req.url.includes('?') ? req.url.substring(req.url.indexOf('?')) : ''),
                     req.method,
                     req.body,
-                    { ...req.headers, 'x-gateway-key': serviceName === 'bookingService' ? config.INTERNAL_SERVICE_KEY : undefined,
+                    { ...req.headers, 'x-user-id': req.user?.id, 'x-gateway-key': serviceName === 'bookingService' ? config.INTERNAL_SERVICE_KEY : undefined,
                          'x-internal-service-key': undefined },
                     circuitBreaker
                );
 
                // Forward response headers (except some)
-               const excludeHeaders = ['connection', 'keep-alive', 'transfer-encoding', 'host'];
+               const excludeHeaders = ['connection', 'keep-alive', 'transfer-encoding', 'host', 'content-length', 'content-encoding', 'x-request-id'];
                Object.keys(result.headers).forEach((key) => {
                     if (!excludeHeaders.includes(key.toLowerCase())) {
                          res.setHeader(key, result.headers[key]);
                     }
                });
 
+               if (req.user) res.setHeader('Cache-Control', 'no-store');
                // Send response
                res.status(result.status).json(result.data);
           } catch (err) {
@@ -229,4 +231,5 @@ module.exports = {
      CircuitBreaker,
      circuitBreakers,
      getCircuitBreakerStatus,
+     stationStats: stations.stats,
 };

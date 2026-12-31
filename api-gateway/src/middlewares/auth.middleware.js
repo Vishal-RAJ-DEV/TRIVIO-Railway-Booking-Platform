@@ -1,8 +1,7 @@
 const { redis } = require('../config/redis');
 const jwt = require('jsonwebtoken');
 const { config } = require('../config');
-const { UnauthorizedError } = require('../utils/error');
-const logger = require('../config/logger');
+const { UnauthorizedError, ServiceUnavailableError } = require('../utils/error');
 
 /**
  * Middleware to verify access token from Authorization header
@@ -29,11 +28,17 @@ async function requireAuth(req, res, next) {
           }
 
           // Verify access token
-          const payload = jwt.verify(accessToken, config.JWT_ACCESS_SECRET);
+          const payload = jwt.verify(accessToken, config.JWT_ACCESS_SECRET, { algorithms: ['HS256'] });
 
-          if (!payload.id || !payload.sid || !await redis.hexists('sessions:' + payload.id, payload.sid)) {
+          if (typeof payload.id !== 'string' || !payload.id || typeof payload.sid !== 'string' || !payload.sid ||
+               !Number.isFinite(payload.exp)) {
                throw new UnauthorizedError('Invalid token payload');
           }
+
+          const active = await redis.hexists('sessions:' + payload.id, payload.sid).catch(() => {
+               throw new ServiceUnavailableError('Session verification unavailable');
+          });
+          if (!active) throw new UnauthorizedError('Session is no longer active');
 
           // Attach user context to request for downstream services
           req.user = {
@@ -43,7 +48,6 @@ async function requireAuth(req, res, next) {
           // Add user ID to headers for proxied requests
           req.headers['x-user-id'] = payload.id.toString();
 
-          logger.debug(`User ${payload.id} authenticated successfully`);
 
           next();
      } catch (err) {

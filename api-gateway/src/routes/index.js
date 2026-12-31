@@ -1,6 +1,7 @@
 const express = require('express');
 const { requireAuth } = require('../middlewares/auth.middleware');
 const { callService } = require('../services/staff.service');
+const { staffEndpoint } = require('../middlewares/admin.middleware');
 const staffRoutes = require('./staff.route');
 const { createProxy, getCircuitBreakerStatus } = require('../services/proxy');
 const { ipRateLimit, endpointRateLimit, combinedRateLimit } = require('../middlewares/rateLimiting.middleware')
@@ -226,12 +227,8 @@ router.get('/gateway/health', (req, res) => {
      });
 });
 
-router.get('/gateway/circuit-breakers', (req, res) => {
-     const status = getCircuitBreakerStatus();
-     res.status(200).json({
-          success: true,
-          circuitBreakers: status,
-     });
-});
+router.get('/gateway/circuit-breakers', requireAuth, combinedRateLimit(), staffEndpoint('audit.read', () => ({
+     success: true, circuitBreakers: getCircuitBreakerStatus(),
+})));
 
 module.exports = router;

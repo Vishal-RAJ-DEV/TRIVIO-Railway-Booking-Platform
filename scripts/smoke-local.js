@@ -62,6 +62,10 @@ const check = async () => {
      // Browser requests must reach authentication, even when credentials are missing or invalid.
      await request('/users/auth/refresh', {}, 401);
      await request('/users/auth/google-auth', { idToken: 'invalid-test-credential' }, 401);
+     const suggestions = await request('/search/autocomplete?q=del');
+     assert.ok(Array.isArray(suggestions));
+     assert.deepEqual(await request('/search/autocomplete?q=DEL'), suggestions);
+     await request('/search/autocomplete?q=x', null, 400);
      const date = departureDates()[0];
      const results = await request('/search/trains?from=NDLS&to=MMCT&date=' + date);
      const train = results.trains.find(row => row.trainNumber === '12952');
@@ -126,6 +130,25 @@ const check = async () => {
                await inventoryClient.releaseSeats(id, [seat.seatId], userId, 1, 3);
           }
           assert.equal(await state(1, 3), 'AVAILABLE');
+          if (process.env.TEST_CONTENTION === '1') {
+               const clients = Array.from({ length: 12 }, () => randomUUID());
+               const start = performance.now();
+               const results = await Promise.allSettled(clients.map(client =>
+                    inventoryClient.holdSeats(id, [seat.seatId], client, 120, 1, 3)));
+               const winners = clients.filter((_, i) => results[i].status === 'fulfilled');
+               try {
+                    assert.equal(winners.length, 1);
+                    assert.equal(await state(1, 3), 'UNAVAILABLE');
+                    for (const row of results) {
+                         if (row.status === 'rejected') assert.equal(row.reason.response?.status, 409);
+                    }
+               } finally {
+                    for (const winner of winners) await inventoryClient.releaseSeats(id, [seat.seatId], winner, 1, 3);
+               }
+               assert.equal(await state(1, 3), 'AVAILABLE');
+               console.log('12 concurrent local holds, 1 winner, 11 conflicts and release passed in ' +
+                    Math.round(performance.now() - start) + 'ms');
+          }
           const other = randomUUID();
           const holds = await Promise.allSettled([
                inventoryClient.holdSeats(id, [seat.seatId], userId, 120, 1, 3),

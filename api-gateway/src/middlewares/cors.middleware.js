@@ -1,3 +1,4 @@
+const { ForbiddenError } = require('../utils/error');
 const cors = require('cors');
 const { config } = require('../config');
 
@@ -13,7 +14,7 @@ const corsMiddleware = cors({
           if (allowedOrigins.includes(origin)) {
                callback(null, true);
           } else {
-               callback(new Error('Not allowed by CORS'));
+               callback(new ForbiddenError('Origin is not allowed'));
           }
      },
      credentials: true,

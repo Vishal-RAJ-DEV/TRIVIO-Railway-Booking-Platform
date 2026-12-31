@@ -23,7 +23,7 @@ const sendOTP = async(firstName, lastName, email, password) =>{
      const meta = {firstName, lastName, email, hashedPassword};
      const {otp, otpSessionId} = await generateAndStoreOtp(meta);
      await notificationProducer.sendOtpEmail(email, otp, (config.OTP_TTL) / 60);
-     logger.info(`OTP email queued for : ${email}`);
+     logger.info('OTP email queued');
      return {otpSessionId}
 }
 
@@ -43,7 +43,7 @@ const verifyOTP = async(otp, otpSessionId) =>{
      })
 
      await notificationProducer.sendWelcomeEmail(meta.email, meta.firstName);
-     logger.info(`Welcome email queued for ${meta.email}`);
+     logger.info('Welcome email queued');
      const { password: _password, ...safeUser } = user;
      return safeUser;
      

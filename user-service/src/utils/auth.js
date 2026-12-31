@@ -24,9 +24,9 @@ exports.generateRefreshToken = (userId, sid) => {
 }
 
 exports.verifyAccessToken = (accessToken) => {
-     return jwt.verify(accessToken, config.JWT_ACCESS_SECRET);
+     return jwt.verify(accessToken, config.JWT_ACCESS_SECRET, { algorithms: ['HS256'] });
 }
 
 exports.verifyRefreshToken = (refreshToken) => {
-     return jwt.verify(refreshToken, config.JWT_REFRESH_SECRET);
+     return jwt.verify(refreshToken, config.JWT_REFRESH_SECRET, { algorithms: ['HS256'] });
 }

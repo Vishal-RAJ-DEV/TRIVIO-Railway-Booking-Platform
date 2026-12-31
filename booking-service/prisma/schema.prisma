@@ -79,6 +79,7 @@ model Booking {
   sagaLog    SagaLog[]
 
   @@index([userId, boardingAt])
+  @@index([userId, createdAt(sort: Desc), id], map: "booking_history_order")
   @@index([userId])
   @@index([scheduleId])
   @@index([status])
@@ -156,6 +157,7 @@ model Passenger {
 
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
+  @@index([bookingId])
   @@map("passengers")
 }
 

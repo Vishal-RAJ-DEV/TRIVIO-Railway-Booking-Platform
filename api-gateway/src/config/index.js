@@ -34,6 +34,8 @@ const config = {
      CIRCUIT_BREAKER_TIMEOUT: parseInt(process.env.CIRCUIT_BREAKER_TIMEOUT || '60000', 10),
 };
 
+require('../../../shared/utils/productionSecrets').requireProductionSecrets(process.env);
+
 const requiredConfig = ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'];
 
 requiredConfig.forEach((key) => {

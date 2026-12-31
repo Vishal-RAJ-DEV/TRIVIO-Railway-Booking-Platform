@@ -62,6 +62,12 @@ test('staff permissions, protected accounts, suspension, audit and service bound
      const ops = await create('OPERATIONS');
      const finance = await create('FINANCE');
      const target = await create('PASSENGER');
+     await target.request('admins/diagnostics', 403);
+     await support.request('gateway/circuit-breakers', 403);
+     const metrics = (await admin.request('admins/diagnostics')).data;
+     assert.ok(metrics.routes.some(row => row.route === 'POST /users/auth/login'));
+     assert.ok(metrics.circuits.length > 0);
+     assert.ok(!JSON.stringify(metrics).includes(target.email));
      const help = 'users/user/help';
      await target.request(help, 400, { category: 'Other', message: ' ' });
      const ticket = (await target.request(help, 200, { category: 'Booking', message: 'How do I find my ticket?' })).data;

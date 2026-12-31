@@ -1,9 +1,14 @@
+const { snapshot } = require('../../../shared/utils/requestLog');
+const { getCircuitBreakerStatus, stationStats } = require('../services/proxy');
 const router = require('express').Router();
 const { staffEndpoint: staff } = require('../middlewares/admin.middleware');
 const { ForbiddenError, ConflictError } = require('../utils/error');
 const { protectedId, staffUser, payments } = require('../services/staff.service');
 
 const ok = data => ({ success: true, data });
+router.get('/diagnostics', staff('audit.read', () => ok({
+     uptime: Math.floor(process.uptime()), routes: snapshot(), circuits: getCircuitBreakerStatus(), stations: stationStats(),
+})));
 router.get('/access', staff(null, ({ role, permissions }) => ({ success: true, isAdmin: true, role, permissions })));
 
 router.get('/help', staff('notes.write', ({ call, req }) => call('USER', '/staff/help', { params: req.query })));
