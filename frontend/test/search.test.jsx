@@ -67,9 +67,11 @@ it('distinguishes downtime from unknown inventory and sold out', async () => {
   mount();
   await screen.findByText(/temporarily unavailable/);
   fireEvent.click(screen.getByText('Retry'));
-  fireEvent.click(await screen.findByText('Retry availability'));
-  await screen.findAllByText('Sold out');
+  const retry = await screen.findByText('Retry availability');
   expect(screen.getByRole('button', { name: /Choose seats/ }).disabled).toBe(true);
+  fireEvent.click(retry);
+  await screen.findAllByText('Sold out');
+  expect(screen.getByRole('button', { name: /Join waitlist/ }).disabled).toBe(false);
 });
 
 it('swaps stations and replaces the old station code after a keyboard selection', async () => {

@@ -97,7 +97,7 @@ export function Action({ label, path, complete, fields, description, note = fals
 export function BookingRow({ row }) {
   return <Link to={'/admin/bookings/' + row.id} className="flex flex-wrap items-center justify-between gap-2">
     <div className="min-w-0"><strong>{row.trainNumber} · {row.trainName}</strong>
-      <p className="text-gray-600">{row.id}</p>
+      <p className="text-gray-600">{row.pnr && 'PNR ' + row.pnr + ' / '}{row.id}</p>
       {row.journey && <p>{row.journey.from.code} → {row.journey.to.code}</p>}
     </div>
     <span>{formatCurrency(row.totalAmount)}</span><Badge status={row.status} />

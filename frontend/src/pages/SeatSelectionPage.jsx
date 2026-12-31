@@ -5,6 +5,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { inventoryApi } from '../api/inventory.api';
 import { useBookingStore } from '../store/booking.store';
 import { useToast } from '../components/ui/Toast';
+import { JoinStandby } from '../components/bookings/Standby';
 import AvailabilitySummary from '../components/seats/AvailabilitySummary';
 import SeatFilters from '../components/seats/SeatFilters';
 import { groupCoaches } from '../utils/coaches';
@@ -104,6 +105,8 @@ export default function SeatSelectionPage() {
       <AvailabilitySummary availability={availability} train={selectedTrain} onRefresh={() => setRetry(n => n + 1)} />
 
       {coach && <CoachPicker coaches={coaches} active={coach} selectedSeats={selectedSeats} onChange={setCoachCode} />}
+      <JoinStandby key={coach?.travelClass || scheduleId} journey={selectedTrain} scheduleId={scheduleId}
+        seats={seats.filter(s => s.travelClass === coach?.travelClass || (!s.travelClass && !coach))} />
       <div className="card">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-3">
           <h3 className="text-lg font-semibold">Select Seats</h3>

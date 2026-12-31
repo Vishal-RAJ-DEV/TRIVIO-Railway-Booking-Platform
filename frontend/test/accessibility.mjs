@@ -6,7 +6,7 @@ import axe from 'axe-core';
 
 const id = '11111111-2222-3333-4444-555555555555';
 const booking = {
-  id, status: 'CONFIRMED', trainName: 'Test Express', trainNumber: '12345',
+  id, pnr: '1000000001', cancellationQuote: { fee: 0, refund: 385, policy: 'FULL_REFUND' }, status: 'CONFIRMED', trainName: 'Test Express', trainNumber: '12345',
   departureDate: '2027-01-01', createdAt: '2026-12-30T10:00:00Z',
   totalAmount: 385, seatCount: 1, seats: [{ seatId: 'A', seatNumber: 1, seatType: 'LOWER', price: 385 }],
   journey: {
@@ -20,6 +20,7 @@ const fixtures = {
   '/api/users/user/profile': { data: { id: 'sample', firstName: 'Test', lastName: 'User' } },
   '/api/admins/access': staff,
   '/api/admins/bookings': { data: { items: [], total: 0, totalPages: 0 } },
+  '/api/bookings/standby': { data: [] },
   '/api/bookings/bookings': { data: { bookings: [], pagination: { totalPages: 0 } } },
   ['/api/bookings/bookings/' + id]: { data: booking },
 };
@@ -80,6 +81,8 @@ try {
   await key('Enter');
   const dialog = page.getByRole('dialog', { name: 'Cancel Booking?' });
   await dialog.waitFor();
+  assert.match(await dialog.innerText(), /Expected refund.*385/);
+  assert.match(await dialog.innerText(), /Cancellation fee.*0/);
   assert.ok(await focused(dialog.getByRole('button', { name: 'Cancel', exact: true })));
   await key('Tab');
   assert.ok(await focused(dialog.getByRole('button', { name: 'Yes, Cancel' })));

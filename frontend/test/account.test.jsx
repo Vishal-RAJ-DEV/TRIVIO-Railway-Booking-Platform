@@ -43,6 +43,7 @@ it('adds, updates and removes a saved passenger only after confirmation', async 
 });
 
 it('applies station search and upcoming filters together', async () => {
+  vi.spyOn(bookingApi, 'standby').mockResolvedValue([]);
   const list = vi.spyOn(bookingApi, 'list').mockResolvedValue({ data: { bookings: [] } });
   render(<MemoryRouter><MyBookingsPage /></MemoryRouter>);
   change('Search bookings', 'JP');

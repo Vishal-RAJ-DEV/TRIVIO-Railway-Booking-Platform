@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { bookingApi } from '../api/booking.api';
+import { BookingTools } from '../components/bookings/Standby';
 import BookingCard from '../components/bookings/BookingCard';
 import BookingFilters from '../components/bookings/BookingFilters';
 import Pagination from '../components/ui/Pagination';
@@ -25,6 +26,7 @@ export default function MyBookingsPage() {
   return <div className="page-shell"><div className="page-container py-9 md:py-12">
     <span className="eyebrow">Your travel history</span>
     <h1 className="section-heading mt-2 mb-6">My journeys</h1>
+    <BookingTools />
     <form className="mb-4 grid gap-3 sm:grid-cols-[1fr_auto_auto]" onSubmit={event => {
       event.preventDefault();
       update({ search: query.trim() });

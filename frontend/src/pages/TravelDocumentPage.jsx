@@ -27,6 +27,7 @@ export default function TravelDocumentPage({ receipt = false }) {
             <strong>{booking.status}</strong>
           </div>
           <h1 className="section-heading">{receipt ? label('Payment receipt', 'भुगतान रसीद') : label('Journey ticket', 'यात्रा टिकट')}</h1>
+          {booking.pnr && <p className="font-bold mt-3">TRIVIO PNR {booking.pnr}</p>}
           <p className="mt-2 text-sm">{label('Reference', 'संदर्भ')} · {booking.id}</p>
           <p className="my-5 font-bold">{booking.trainNumber} · {booking.trainName}</p>
           {booking.journey ? <JourneyTimes journey={booking.journey} hindi={hindi} /> : <p>Origin date · {formatDate(booking.departureDate)}</p>}

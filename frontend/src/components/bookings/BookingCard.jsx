@@ -8,6 +8,7 @@ export default function BookingCard({ booking }) {
   return <article className="card flex flex-wrap justify-between gap-3 break-words">
     <div className="min-w-0">
       <Badge status={booking.status} />
+      {booking.pnr && <span className="ml-2 text-sm font-semibold">PNR {booking.pnr}</span>}
       <h3 className="text-lg font-semibold text-primary-900 mt-2"><Link to={url}>
         {journey ? journey.from.name + ' → ' + journey.to.name : booking.trainName}
       </Link></h3>

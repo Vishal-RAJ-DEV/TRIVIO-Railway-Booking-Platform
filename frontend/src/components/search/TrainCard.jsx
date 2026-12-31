@@ -36,11 +36,11 @@ export default function TrainCard({ train, detail = false }) {
         <p className="train-station">{to.name} · {to.code}</p></div>
     </div>
     <div className="flex flex-wrap gap-2 my-4">
-      {train.classes?.length ? train.classes.map(row => <button key={row.travelClass} disabled={!row.available}
+      {train.classes?.length ? train.classes.map(row => <button key={row.travelClass}
         className="rounded-xl border bg-cream-100 p-3 text-left hover:border-primary-600 disabled:opacity-60"
         onClick={() => choose(row.travelClass)}>
         <span className="font-bold">{classNames[row.travelClass]} ({row.travelClass})</span>
-        <span className="block text-sm mt-1">{row.available ? row.available + ' available - ' + formatCurrency(row.minFare) : 'Sold out'}</span>
+        <span className="block text-sm mt-1">{row.available ? row.available + ' available - ' + formatCurrency(row.minFare) : 'Sold out - join waitlist'}</span>
       </button>) : train.berths.map(row => <span key={row.seatType} className="bg-cream-100 rounded-lg px-3 py-2 text-xs">
         {formatSeatType(row.seatType)} <b>{row.available}</b>{row.minFare != null && ' · ' + formatCurrency(row.minFare)}
       </span>)}
@@ -48,7 +48,7 @@ export default function TrainCard({ train, detail = false }) {
     <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-4 font-bold">
       {available == null ? 'Seat counts unavailable' : available === 0 ? 'Sold out' :
         <span className="text-green-800">{available} available · from {formatCurrency(minFare)} per seat</span>}
-      <button disabled={!available} className="btn-primary" onClick={() => choose()}>Choose seats →</button>
+      <button disabled={available == null} className="btn-primary" onClick={() => choose()}>{available === 0 ? 'Join waitlist' : 'Choose seats'} →</button>
     </div>
   </article>;
 }

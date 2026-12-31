@@ -1,6 +1,10 @@
 import client from './client';
 
 export const bookingApi = {
+  byPnr: pnr => client.get('/bookings/pnr/' + encodeURIComponent(pnr)).then(r => r.data.data),
+  standby: () => client.get('/bookings/standby').then(r => r.data.data),
+  joinStandby: data => client.post('/bookings/standby', data).then(r => r.data.data),
+  leaveStandby: id => client.delete('/bookings/standby/' + id),
   journey: (id, from, to) => client.get('/bookings/journeys/' + encodeURIComponent(id), {
     params: { from, to },
   }).then((r) => r.data.data),

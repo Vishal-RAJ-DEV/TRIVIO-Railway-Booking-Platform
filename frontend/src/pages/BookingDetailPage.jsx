@@ -106,6 +106,7 @@ export default function BookingDetailPage() {
 
         <div className="grid grid-cols-2 gap-4 text-sm">
           <div>
+            {booking.pnr && <p className="font-bold mb-2">PNR {booking.pnr}</p>}
             <p className="text-gray-500">Booking ID</p>
             <p className="font-mono text-xs break-all">{booking.id}</p>
           </div>
@@ -190,7 +191,12 @@ export default function BookingDetailPage() {
         danger
       >
         Are you sure you want to cancel this booking? This action cannot be undone.
-        {booking.status === 'CONFIRMED' && ' Refund status will appear here when available.'}
+        {booking.cancellationQuote && <div className="bg-gray-50 p-3 mt-3 space-y-1">
+          <p>Cancellation fee {formatCurrency(booking.cancellationQuote.fee)}</p>
+          <p className="font-bold">Expected refund {formatCurrency(booking.cancellationQuote.refund)}</p>
+          <p>{booking.cancellationQuote.policy === 'UNPAID' ? 'No payment collected.' :
+            'Full fare eligible. Check refund status here after cancellation.'}</p>
+        </div>}
         {cancelError && <p role="alert" className="text-red-700 mt-3">{cancelError}</p>}
       </Modal>
     </div>
