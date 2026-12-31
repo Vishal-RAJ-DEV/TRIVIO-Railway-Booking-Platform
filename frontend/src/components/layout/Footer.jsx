@@ -14,11 +14,12 @@ export default function Footer() {
             </span>
             <span><span className="brand-name">TRIVIO</span><span className="brand-tagline">JOURNEYS ACROSS INDIA</span></span>
           </Link>
-          <p className="footer-note">Travel. Explore. Belong. Make every journey count.</p>
+          <p className="footer-note">Demo railway timetable · Tickets are for development only.</p>
         </div>
-        <div className="footer-route" aria-hidden="true">
-          <span>DEL</span><span className="footer-route-line" /><span className="text-accent-500">TRIVIO</span><span className="footer-route-line" /><span>BOM</span>
-        </div>
+        <nav aria-label="Passenger resources" className="flex flex-wrap gap-5 text-sm font-bold">
+          <Link to="/search">Find trains</Link><Link to="/help">Help centre</Link>
+          <Link to="/help?tab=support">Contact support</Link>
+        </nav>
       </div>
       <div className="border-t border-cream-200 py-3 text-center text-xs text-gray-500">
         © {new Date().getFullYear()} TRIVIO. Built for journeys across India.

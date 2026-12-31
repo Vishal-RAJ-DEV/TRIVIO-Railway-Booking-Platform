@@ -7,6 +7,7 @@ import Button from '../ui/Button';
 
 export default function SelectionSummary() {
   const selectedSeats = useBookingStore((s) => s.selectedSeats);
+  const clear = useBookingStore(s => s.clearSeats);
   const navigate = useNavigate();
 
   const count = selectedSeats.size;
@@ -24,6 +25,7 @@ export default function SelectionSummary() {
           <span className="text-gray-500 ml-1">(max {MAX_SEATS_PER_BOOKING})</span>
           <span className="ml-4 font-bold text-primary-900 text-lg">{formatCurrency(totalPrice)}</span>
         </div>
+        <button onClick={clear} className="text-sm font-bold underline">Clear seats</button>
         <Button onClick={() => navigate('/booking')}>
           Proceed to Booking
         </Button>

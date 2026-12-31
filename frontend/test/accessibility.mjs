@@ -8,6 +8,7 @@ const id = '11111111-2222-3333-4444-555555555555';
 const booking = {
   id, pnr: '1000000001', cancellationQuote: { fee: 0, refund: 385, policy: 'FULL_REFUND' }, status: 'CONFIRMED', trainName: 'Test Express', trainNumber: '12345',
   departureDate: '2027-01-01', createdAt: '2026-12-30T10:00:00Z',
+  paymentStatus: 'CAPTURED', receipt: { reference: 'demo', amount: 385, refunds: [] },
   totalAmount: 385, seatCount: 1, seats: [{ seatId: 'A', seatNumber: 1, seatType: 'LOWER', price: 385 }],
   journey: {
     from: { name: 'New Delhi', code: 'NDLS' }, to: { name: 'Mumbai Central', code: 'MMCT' },
@@ -19,6 +20,8 @@ const staff = { role: 'SUPPORT', permissions: ['users.read', 'bookings.read', 'n
 const fixtures = {
   '/api/users/user/profile': { data: { id: 'sample', firstName: 'Test', lastName: 'User' } },
   '/api/admins/access': staff,
+  '/api/admins/help': { data: { total: 0, items: [] } },
+  '/api/users/user/help': { data: { total: 0, items: [] } },
   '/api/admins/bookings': { data: { items: [], total: 0, totalPages: 0 } },
   '/api/bookings/alerts': { data: { unread: 0, items: [] } },
   '/api/users/user/travel-saves': { data: [] },
@@ -53,9 +56,17 @@ try {
     await page.goto(path);
     await page.locator('main h1').first().waitFor();
     await page.waitForLoadState('networkidle');
-    assert.equal(new URL(page.url()).pathname, path);
+    assert.equal(new URL(page.url()).pathname, path.split('?')[0]);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (overflow > 1) failures.push(path + ' overflow ' + overflow + 'px at ' + width);
+    if (path.endsWith('/ticket') || path.endsWith('/receipt')) {
+      await page.emulateMedia({ media: 'print' });
+      await page.locator('.document-sheet').waitFor();
+      assert.equal(await page.locator('.document-controls').isVisible(), false);
+      assert.match(await page.locator('.document-sheet').innerText(), /Not valid for travel/);
+      assert.equal(await page.locator('header').first().isVisible(), false);
+      await page.emulateMedia({ media: 'screen' });
+    }
     if (width === 640) {
       const zoomOverflow = await page.evaluate(() => {
         document.documentElement.style.zoom = '200%';
@@ -74,7 +85,8 @@ try {
   }
 
   for (const width of [640, 320]) {
-    for (const path of ['/', '/search', '/account/profile', '/forgot-password', '/inbox', '/saved', '/bookings', '/admin', '/bookings/' + id]) await check(path, width);
+    for (const path of ['/', '/search', '/account/profile', '/account', '/forgot-password', '/inbox', '/saved', '/bookings', '/admin', '/admin/help', '/help', '/help?tab=support',
+      '/bookings/' + id + '/ticket', '/bookings/' + id + '/receipt', '/bookings/' + id]) await check(path, width);
   }
   const key = name => page.keyboard.press(name);
   const focused = locator => locator.evaluate(el => document.activeElement === el);

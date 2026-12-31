@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import '../../platform.css';
 import Navbar from './Navbar';
 import Footer from './Footer';
 import { ToastProvider } from '../ui/Toast';

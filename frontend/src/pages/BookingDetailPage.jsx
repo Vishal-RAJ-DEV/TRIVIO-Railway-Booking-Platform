@@ -69,6 +69,7 @@ export default function BookingDetailPage() {
 
       <JourneyTimes journey={booking.journey} />
       <RunningStatus scheduleId={booking.scheduleId} />
+      <Link className="inline-block text-sm font-bold underline mb-4" to="/help?tab=support">Get help with a booking</Link>
       <div className="flex flex-wrap gap-3 mb-4">
         {booking.status === 'CONFIRMED' && <Link className="btn-primary" to={'/bookings/' + booking.id + '/ticket'}>View ticket</Link>}
         {booking.receipt && <Link className="btn-secondary" to={'/bookings/' + booking.id + '/receipt'}>View receipt</Link>}
@@ -178,7 +179,7 @@ export default function BookingDetailPage() {
         </div>
       )}
 
-      {!error && <ChangeTrip key={booking.id} booking={booking} refresh={refresh} />}
+      {!error && <ChangeTrip key={'changes-' + booking.id} booking={booking} refresh={refresh} />}
       {booking.status === 'CONFIRMED' && booking.canChange === false && <p>Changes closed at boarding.</p>}
       {canCancel && (
         <Button variant="danger" onClick={() => { setCancelError(''); setShowCancel(true); }} className="w-full">

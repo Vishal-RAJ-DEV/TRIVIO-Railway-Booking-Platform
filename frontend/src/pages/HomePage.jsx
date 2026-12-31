@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import '../discovery.css';
 import SearchForm, { railwayDate } from '../components/search/SearchForm';
+import RailLandscape from '../components/search/RailLandscape';
 import BookingCard from '../components/bookings/BookingCard';
 import { useAuthStore } from '../store/auth.store';
 import { bookingApi } from '../api/booking.api';
@@ -15,6 +16,7 @@ const JOURNEY_IDEAS = [
 export default function HomePage() {
   const userId = useAuthStore((s) => s.user?.id);
   const isAuthenticated = !!userId;
+  const [pending, setPending] = useState(isAuthenticated);
   const [failed, setFailed] = useState(false);
   const [recentBookings, setRecentBookings] = useState([]);
 
@@ -23,12 +25,13 @@ export default function HomePage() {
     setFailed(false);
     setRecentBookings([]);
     if (isAuthenticated) {
+      setPending(true);
       bookingApi.list(null, 1, 3).then((res) => {
         const data = res.data || res;
         if (active) setRecentBookings(data.bookings || []);
       }).catch(() => {
         if (active) setFailed(true);
-      });
+      }).finally(() => { if (active) setPending(false); });
     } else {
       setRecentBookings([]);
     }
@@ -40,42 +43,35 @@ export default function HomePage() {
       <section className="rail-banner">
         <div className="page-container">
           <div className="rail-copy">
-            <span className="eyebrow">Trivio &middot; Rail journeys in India</span>
+            <span className="eyebrow">Rail journeys across India</span>
             <h1>Where to <em>next?</em></h1>
-            <p>Compare fares, check your stops and pick a berth.</p>
+            <p>Find a train, compare fares and choose your berth.</p>
           </div>
-          <svg viewBox="0 0 640 300" aria-hidden="true">
-            <defs>
-              <pattern id="coach" width="126" height="40" patternUnits="userSpaceOnUse">
-                <rect width="123" height="40" rx="6" fill="#fffaf0" />
-                <path stroke="#e8502e" strokeWidth="7" d="M0 31H123" />
-                {[0,1,2,3,4].map(i => <rect key={i} x={10 + i * 19} y="7" width="14" height="13" rx="3" fill="#29485d" />)}
-                <rect x="106" y="5" width="10" height="32" rx="3" fill="#9bb7bf" />
-              </pattern>
-            </defs>
-            <circle cx="389" cy="108" r="82" fill="#ffae54" />
-            <path fill="#eac2a1" d="M0 230L120 115 193 154 300 68 438 170 555 82 640 127V300H0Z" />
-            <path fill="#65979b" d="M0 240L120 160 242 192 367 130 439 154 575 95 640 124V300H0Z" />
-            <path fill="#234f5c" d="M0 228Q125 196 268 236T640 162V300H0Z" />
-            <g transform="translate(79 160)">
-              <rect width="561" height="40" fill="url(#coach)" />
-              <path d="M0 0Q-25 0 -51 27Q-60 40 -35 40H4V0" fill="#ef532b" />
-              <path d="M-35 19L-17 5H-5V19Z" fill="#16243a" />
-            </g>
-            <path stroke="#16243a" strokeWidth="11" d="M0 205H640M60 205V300M213 205V300M366 205V300M519 205V300" />
-            <path stroke="#16243a" strokeWidth="5" fill="none" d="M60 283Q137 149 213 283Q290 149 366 283Q443 149 519 283Q596 149 672 283" />
-          </svg>
+          <RailLandscape />
         </div>
       </section>
       <div className="page-container relative -mt-10"><SearchForm /></div>
-      <section className="page-container py-12">
+      <nav className="page-container shortcuts" aria-label="Travel shortcuts">
+        {[
+          ['/bookings', 'My trips', 'Tickets & PNR', 'M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4ZM15 5v3m0 3v2m0 3v3'],
+          ['/saved', 'Saved trips', 'Routes & trains', 'M6 3h12v18l-6-4-6 4Z'],
+          ['/inbox', 'Inbox', 'Seat offers', 'M5 16V10a7 7 0 0 1 14 0v6l2 2H3ZM10 21h4'],
+          ['/help', 'Help centre', 'FAQs & support', 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM9 10a3 3 0 1 1 5 2l-2 2m0 3h.01'],
+        ].map(([path, label, hint, d]) => <Link key={path}
+          to={isAuthenticated || path === '/help' ? path : '/login?redirect=' + encodeURIComponent(path)}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round"><path d={d} /></svg>
+          <span><strong>{label}</strong><small>{hint}</small></span>
+        </Link>)}
+      </nav>
+      {isAuthenticated && pending && <div className="page-container placeholder-row" role="status">Loading recent bookings…</div>}
+      <section className="page-container py-10">
         <span className="eyebrow">Demo timetable</span>
         <h2 className="section-heading mt-2 mb-6">Explore tomorrow's trains</h2>
         <div className="route-inspiration">
           {JOURNEY_IDEAS.map(([from, to, start, end]) => (
-            <Link key={from} className="route-inspiration-card"
+            <Link key={from} className="route-inspiration-card route-poster"
               to={'/search?' + new URLSearchParams({ from, to, date: railwayDate(1) })}>
-              <div><p className="text-xs mb-2 font-bold text-gray-500">{from} &middot; {to}</p>
+              <div><p className="text-xs mb-2 font-bold tracking-widest">{from} &nbsp; → &nbsp; {to}</p>
                 <strong>{start} &rarr; {end}</strong></div>
               <span className="route-arrow" aria-hidden="true">&#8599;</span>
             </Link>

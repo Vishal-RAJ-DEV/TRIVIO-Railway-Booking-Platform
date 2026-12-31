@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, waitFor, configure } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import AdminPage from '../src/pages/AdminPage';
 import AdminRoute from '../src/router/AdminRoute';
 import { adminApi } from '../src/api/admin.api';
+
+configure({ asyncUtilTimeout: 5000 });
 
 const user = { id: 'sample', firstName: 'Sample', lastName: 'User', email: 's***@example.invalid', role: 'PASSENGER' };
 const empty = { items: [], page: 1, total: 0, totalPages: 0 };

@@ -1,3 +1,4 @@
+import HelpPage from '../pages/HelpPage';
 import TravelHub from '../pages/TravelHub';
 import AccountPage from '../pages/AccountPage';
 import ForgotPasswordPage from '../pages/ForgotPasswordPage';
@@ -25,6 +26,7 @@ export default function AppRouter() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/trains/:trainId" element={<TrainDetailPage />} />
+        <Route path="/help" element={<HelpPage />} />
         <Route path="/search" element={<SearchPage />} />
 
         <Route element={<ProtectedRoute />}>

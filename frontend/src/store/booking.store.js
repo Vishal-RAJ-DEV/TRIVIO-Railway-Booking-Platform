@@ -23,6 +23,7 @@ export const useBookingStore = create((set, get) => ({
     passengers: [],
   })),
 
+  clearSeats: () => set({ selectedSeats: new Map(), passengers: [] }),
   toggleSeat: (seat) => {
     const current = new Map(get().selectedSeats);
     if (current.has(seat.seatId)) {

@@ -1,4 +1,5 @@
 import { Link, NavLink, useOutletContext, useParams } from 'react-router-dom';
+import { Requests } from './HelpPage';
 import { Activity } from '../components/admin/Operations';
 import StationManager from '../components/admin/StationManager';
 import TrainManager from '../components/admin/TrainManager';
@@ -10,6 +11,7 @@ import PaymentManager, { PaymentSummary } from '../components/admin/PaymentManag
 import { Audit, Pending, useRecord } from '../components/admin/StaffPanel';
 
 const sections = [
+  ['help', 'Support requests', 'notes.write'],
   ['users', 'Users', 'users.read'], ['bookings', 'Bookings', 'bookings.read'],
   ['schedules', 'Schedules', 'railway.manage'], ['stations', 'Stations', 'railway.manage'],
   ['trains', 'Trains', 'railway.manage'], ['routes', 'Routes', 'railway.manage'],
@@ -20,11 +22,17 @@ const sections = [
 function Overview({ can }) {
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kolkata' });
   const trains = useRecord(can('railway.manage') && 'schedules/schedule', { date: today, status: 'ACTIVE' });
+  const requests = useRecord(can('notes.write') && 'help');
   const pending = useRecord(can('bookings.read') && 'bookings', { status: 'PAYMENT_PENDING' });
   return <>
     {can('payments.read') && <PaymentSummary />}
     {can('railway.manage') && <Activity />}
     <div className="grid sm:grid-cols-2 gap-4">
+      {can('notes.write') && <section className="card">
+        <h2 className="font-bold">Open support requests</h2>
+        {requests.data ? <p className="text-3xl font-bold my-3">{requests.data.total}</p> : <Pending record={requests} />}
+        <Link className="underline text-sm" to="/admin/help">Answer passengers →</Link>
+      </section>}
       {can('railway.manage') && <section className="card">
         <h2 className="font-bold">Departures today · IST</h2>
         {trains.data ? <p className="text-3xl font-bold my-3">{trains.data.length}</p> : <Pending record={trains} />}
@@ -51,16 +59,18 @@ export default function AdminPage() {
     <div className="page-shell"><div className="page-container py-9 md:py-12">
       <span className="eyebrow">TRIVIO operations · {role}</span>
       <h1 className="section-heading mt-2 mb-6">{current?.[1] || 'Staff workspace'}</h1>
+      <div className="staff-layout">
       <nav aria-label="Staff tools" className="flex flex-wrap gap-2 mb-7">
         {[['', 'Overview'], ...visible].map(([name, title]) => <NavLink key={name} end={!name}
           to={name ? '/admin/' + name : '/admin'}
           className={({ isActive }) => 'rounded-full px-4 py-2 text-sm font-bold ' +
             (isActive ? 'bg-primary-900 text-white' : 'bg-white hover:bg-orange-50')}>{title}</NavLink>)}
       </nav>
-      <div key={section + (id || '')}>
+      <div className="staff-content" key={section + (id || '')}>
         {!section && <Overview can={can} />}
         {section && !current && <p role="alert">This tool is unavailable for your role.</p>}
         {current && <>
+          {section === 'help' && <Requests staff />}
           {section === 'users' && <UserManager id={id} manage={can('users.manage')} />}
           {section === 'roles' && <UserManager roles />}
           {section === 'bookings' && <BookingManager id={id} />}
@@ -73,6 +83,6 @@ export default function AdminPage() {
           {section === 'schedules' && <ScheduleManager />}
         </>}
       </div>
-    </div></div>
+    </div></div></div>
   );
 }

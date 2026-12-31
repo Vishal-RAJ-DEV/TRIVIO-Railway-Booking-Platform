@@ -111,6 +111,7 @@ function Saved() {
         <p className="eyebrow">{kind === 'TRAIN' ? 'Favourite train ' + details.trainNumber : 'Saved search'}</p>
         <h2 className="font-bold text-xl">{details.from} → {details.to}</h2>
         <p className="text-sm">{[details.berth?.replaceAll('_', ' '), details.available && 'Available only',
+          details.budget && 'From fare up to ₹' + details.budget, details.party && details.party + '+ seats',
           details.period && ['00–06', '06–12', '12–18', '18–24'][details.period] + ' IST', details.sort].filter(Boolean).join(' · ')}</p>
       </div>
       <div className="flex gap-4 items-center flex-wrap">

@@ -91,6 +91,18 @@ it('swaps stations and replaces the old station code after a keyboard selection'
   expect(await screen.findByText(/from=JP&to=NDLS/)).toBeTruthy();
 });
 
+it('combines fare and seat count filters and clears both', async () => {
+  vi.spyOn(searchApi, 'departures').mockResolvedValue({ data: { days, trains: [trip, { ...second, minFare: 800, available: 4 }] } });
+  render(<MemoryRouter initialEntries={['/search?from=NDLS&to=MMCT&date=' + date]}><Harness /></MemoryRouter>);
+  await screen.findByText('Express');
+  fireEvent.change(screen.getByLabelText('Starting fare up to'), { target: { value: '500' } });
+  expect(screen.queryByText('Budget')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Minimum free seats'), { target: { value: '3' } });
+  expect(screen.getByText(/No departures match/)).toBeTruthy();
+  fireEvent.click(screen.getByText('Reset'));
+  expect(screen.getByText('Budget')).toBeTruthy();
+});
+
 it('refresh keeps only seats still available on the same segment', () => {
   const store = useBookingStore.getState();
   store.setSelectedTrain(trip, 'first');

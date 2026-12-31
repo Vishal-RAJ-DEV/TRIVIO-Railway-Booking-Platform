@@ -95,6 +95,7 @@ export default function Navbar() {
             </span>}</span>
           </NavLink>}
           {isAuthenticated && <NavLink to="/saved" className={linkClass} onClick={() => setMenuOpen(false)}>Saved</NavLink>}
+          <NavLink to="/help" className={linkClass} onClick={() => setMenuOpen(false)}>Help</NavLink>
           {canAccessAdmin && <NavLink to="/admin" className={linkClass} onClick={() => setMenuOpen(false)}>Admin</NavLink>}
           {isAuthenticated ? (
             <div className="flex items-center gap-3 border-t border-cream-200 pt-3 lg:border-0 lg:pt-0">

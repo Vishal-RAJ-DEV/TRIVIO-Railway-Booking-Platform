@@ -26,6 +26,17 @@ function Overview() {
     {error ? <p role="alert">{error}</p> : next === undefined ? 'Checking your trips…' : next
       ? <BookingCard booking={next} /> : <p>No upcoming trips. <Link className="underline" to="/search">Find a train</Link></p>}
     <Link className="inline-block mt-4 underline" to="/bookings">View tickets and receipts →</Link>
+    <h2 className="font-bold text-xl mt-8 mb-4">Plan and manage</h2>
+    <div className="grid gap-3 sm:grid-cols-2">
+      {[
+        ['/saved', 'Saved journeys', 'Check fares for a different date'],
+        ['/inbox', 'Travel inbox', 'Review offers and booking updates'],
+        ['/account/passengers', 'Passenger list', 'Manage your saved travellers'],
+        ['/help?tab=support', 'Support requests', 'Ask a question or review replies'],
+      ].map(([path, title, hint]) => <Link key={path} className="rounded-xl p-4 bg-primary-50 hover:bg-primary-100" to={path}>
+        <strong>{title} →</strong><span className="block text-sm mt-1">{hint}</span>
+      </Link>)}
+    </div>
   </>;
 }
 

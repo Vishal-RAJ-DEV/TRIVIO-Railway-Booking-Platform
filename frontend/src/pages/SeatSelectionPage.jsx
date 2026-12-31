@@ -114,7 +114,7 @@ export default function SeatSelectionPage() {
         </div>
 
         <SeatFilters types={coach && [...new Set(visible.map(s => s.seatType))]} activeFilter={activeFilter} onChange={setFilter} />
-        <SeatGrid seats={visible} filter={activeFilter} selectedSeats={selectedSeats} onToggleSeat={handleToggleSeat} />
+        <SeatGrid key={coach?.coachCode || scheduleId} seats={visible} filter={activeFilter} selectedSeats={selectedSeats} onToggleSeat={handleToggleSeat} />
       </div>
 
       <SelectionSummary />

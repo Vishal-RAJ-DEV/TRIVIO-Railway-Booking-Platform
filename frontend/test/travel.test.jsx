@@ -2,6 +2,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import HelpPage, { Requests } from '../src/pages/HelpPage';
+import SeatGrid from '../src/components/seats/SeatGrid';
+import client from '../src/api/client';
 import ChangeTrip from '../src/components/booking/ChangeTrip';
 import { bookingApi } from '../src/api/booking.api';
 import TravelHub from '../src/pages/TravelHub';
@@ -67,6 +70,38 @@ it('quotes a single seat, then requires explicit confirmation for a replacement'
   expect(cancel).not.toHaveBeenCalled();
   click('Cancel original trip');
   await waitFor(() => expect(cancel).toHaveBeenCalledWith('old', '1234567890'));
+});
+
+it('searches help and links to the correct workflow', () => {
+  render(<MemoryRouter><HelpPage /></MemoryRouter>);
+  change('Search help', 'password');
+  expect(screen.getByText('Reset password').getAttribute('href')).toBe('/forgot-password');
+  change('Search help', 'zzzz');
+  expect(screen.getByRole('status').textContent).toMatch(/No answers/);
+});
+
+it('submits a passenger request and refreshes its private history', async () => {
+  const message = 'Where can I see my receipt?';
+  vi.spyOn(client, 'get').mockResolvedValueOnce({ data: { data: { items: [] } } })
+    .mockResolvedValue({ data: { data: { items: [{ id: 'request', message, category: 'Booking', createdAt: new Date().toISOString() }] } } });
+  const submit = vi.spyOn(client, 'post').mockResolvedValue({});
+  render(<Requests />);
+  await screen.findByText(/Your questions/);
+  change('What happened?', message);
+  click('Submit request');
+  await screen.findByText('Booking · Open');
+  expect(submit).toHaveBeenCalledWith('/users/user/help', { category: 'Booking', message });
+});
+
+it('selects a group in one available bay without crossing an occupied berth', () => {
+  const types = ['LOWER', 'UPPER', 'LOWER', 'UPPER', 'SIDE_LOWER', 'SIDE_UPPER'];
+  const seats = [...types, ...types].map((seatType, i) => ({ seatType, seatId: String(i),
+    berthNumber: i + 1, coachCode: 'A1', travelClass: '2A', price: 450,
+    segmentStatus: i > 0 && i < 6 ? 'UNAVAILABLE' : 'AVAILABLE' }));
+  const toggle = vi.fn();
+  render(<SeatGrid seats={seats} selectedSeats={new Map()} onToggleSeat={toggle} />);
+  click('Select in bay 2');
+  expect(toggle.mock.calls.map(([seat]) => seat.berthNumber)).toEqual([7, 8]);
 });
 
 it('opens a saved train for a new date and removes it', async () => {

@@ -1,0 +1,95 @@
+/* Passenger and staff page layouts */
+main .rail-banner { overflow:hidden; background:linear-gradient(112deg,#fff6e7 19%,#ffe6c8 67%,#ffcfab); }
+main .rail-banner .page-container { grid-template-columns: .87fr 1.13fr; }
+main .rail-banner .rail-art { width:117%; max-width:none; align-self:end; }
+main .rail-copy { position:relative; z-index:1; padding:4.75rem 0 7rem; }
+main .rail-copy h1 { font-size:clamp(3rem,5.5vw,4.55rem); letter-spacing:-.064em; }
+main .rail-copy p { max-width:26rem; line-height:1.65; }
+main .rail-copy em { color:#ae361d; }
+.shortcuts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding-block:1.8rem; gap:1rem; border-bottom:1px solid #e7e3da; }
+.shortcuts a { display:flex; align-items:center; gap:.9rem; padding:.6rem; min-width:0; border-radius:14px; }
+.shortcuts a:hover { background:#fff1e4; }
+.shortcuts svg { flex:none; width:44px; height:44px; color:#99391e; padding:10px; background:#ffede0; border-radius:14px; }
+.shortcuts small { display:block; margin-top:3px; color:#515e71; }
+.route-inspiration .route-poster { position:relative; isolation:isolate; overflow:hidden; min-height:123px; background:#fce8d7; border:0; }
+.route-inspiration .route-poster:nth-child(2) { background:#dbeee6; }
+.route-inspiration .route-poster:nth-child(3) { background:#e5eafa; }
+.route-poster::before, .route-poster::after { content:''; position:absolute; pointer-events:none; z-index:-1; }
+.route-poster::before { bottom:-2.7rem; right:-1rem; width:12rem; height:6rem; border:1px solid currentColor; border-radius:55%; transform:rotate(-16deg); opacity:.13; box-shadow:0 0 0 7px transparent,0 0 0 8px currentColor,0 0 0 15px transparent,0 0 0 16px currentColor; }
+.route-poster::after { height:3rem; width:3rem; border-radius:50%; background:white; right:4rem; top:-1.5rem; opacity:.6; }
+.route-inspiration .route-poster .route-arrow { color:#16243a; background:#ffffffda; font-size:1.05rem; }
+.route-inspiration .route-poster strong { font-size:1.04rem; }
+main .trip-controls, .bay-tools { padding:1rem; background:#f2f5f7; border-radius:1rem; }
+main .trip-controls select { max-width:100%; border-color:#b8c4cc; }
+main .trip-controls label { display:grid; gap:6px; }
+main .trip-controls label:has(input) { display:flex; align-items:center; gap:.5rem; }
+main .trip-controls select { margin:0; min-height:42px; font-size:.87rem; }
+main .trip-controls button { color:#99391e; font-weight:700; }
+main .train-card { border-left:4px solid #335c68; }
+main .train-time { font-variant-numeric:tabular-nums; }
+.bay-tools { display:flex; flex-wrap:wrap; gap:1rem; align-items:center; margin-block:1rem; }
+.bay-tools label { display:flex; align-items:center; flex-wrap:wrap; gap:12px; font-size:.91rem; font-weight:700; }
+.bay-tools select { width:auto; }
+.berth-bay { border:1px solid #c9d4db; background:#fbfcfd; }
+.berth-bay button { scroll-margin-bottom:12rem; }
+.berth-bay button[aria-pressed=true] { box-shadow:inset 0 -5px 0 #91270c; }
+.berth-bay button:disabled { background:repeating-linear-gradient(125deg,#eff2f6 0 6px,#e5e9ed 6px 8px); opacity:1; color:#526372; }
+.berth-bay button:enabled:not([aria-pressed=true]) { box-shadow:inset 0 -4px 0 #c9e8db; }
+.help-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); gap:2rem; align-items:start; }
+.help-grid textarea,.staff-content textarea { height:auto; }
+.staff-content { min-width:0; }
+.staff-layout nav a { overflow-wrap:anywhere; }
+.staff-content > .grid > section { border-top:4px solid #357674; }
+.staff-content > .grid > section:nth-child(even) { border-top-color:#ce4b2b; }
+.staff-content > .grid .text-3xl { font-size:2.5rem; font-variant-numeric:tabular-nums; }
+.document-sheet { border:1px solid #d3dce4; border-radius:1.25rem; background:white; box-shadow:0 16px 44px #15263d0c; }
+.document-body { padding:clamp(1rem,4vw,2rem); }
+.document-mast { display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; padding:1.5rem; background:#16243a; color:white; border-bottom:5px solid #ed6039; }
+.document-mast .section-heading { color:inherit; margin-top:6px; }
+.document-mast .document-brand { font-size:12px; letter-spacing:.15em; font-weight:800; color:#ffcda9; }
+.document-mast strong { background:#fff; color:#16243a; padding:.4rem .8rem; border-radius:8px; font-size:.8rem; }
+.document-pnr { letter-spacing:.1em; font-size:1.25rem; font-weight:800; }
+.document-sheet .card { background:#f1f6fa; border:0; box-shadow:none; }
+.document-total { padding:1.15rem; background:#fef5e9; display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; border-top:2px dashed #d3b796; margin-top:18px; font-size:1.16rem; font-weight:800; }
+.placeholder-row { padding:1.5rem; background:linear-gradient(100deg,#edf2f6 35%,#fafbfc 50%,#edf2f6 65%); background-size:300% 100%; border-radius:1rem; }
+@media (prefers-reduced-motion:no-preference) {
+  .placeholder-row { animation:wave 1.8s linear infinite; }
+  .train-card,.document-sheet,.staff-content { animation:arrive .22s ease-out; }
+  .shortcuts a:hover svg { transform:translateY(-2px); }
+  .shortcuts svg { transition:transform .2s ease-out; }
+}
+@keyframes wave { to { background-position:150% 0; } }
+@keyframes arrive { from { opacity:.45; transform:translateY(5px); } }
+@media(min-width:1024px) {
+  .staff-layout { display:grid; grid-template-columns:200px minmax(0,1fr); gap:1.75rem; align-items:start; }
+  .staff-layout > nav { position:sticky; top:6rem; flex-direction:column; background:white; padding:.6rem; border:1px solid #e5e5e5; border-radius:1.2rem; max-height:calc(100vh - 7rem); overflow:auto; }
+  .staff-layout > nav a { border-radius:.7rem; }
+  .trivio-nav .nav-link { padding-inline:.6rem; }
+}
+@media(max-width:1023px) {
+  main .rail-banner .page-container { grid-template-columns:1fr 1fr; }
+  main .rail-copy { padding:2.5rem 0 5rem; }
+  main .rail-banner .rail-art { width:138%; margin-right:-6rem; }
+  .shortcuts { gap:.4rem; }
+  .shortcuts a { padding:.25rem; gap:.4rem; }
+}
+@media(max-width:760px) {
+  main .rail-banner .page-container,.help-grid { grid-template-columns:1fr; }
+  main .rail-copy { padding:1.6rem 0 0; }
+  main .rail-copy h1 { font-size:clamp(2.45rem,10vw,3.4rem); margin:.4rem 0; }
+  main .rail-copy p { font-size:.93rem; }
+  main .rail-banner .rail-art { width:105%; margin:-.5rem -1rem 0 0; max-width:520px; justify-self:end; }
+  .shortcuts { grid-template-columns:1fr 1fr; font-size:.87rem; padding-block:1rem; }
+  .shortcuts svg { height:34px; width:34px; padding:7px; border-radius:10px; }
+  .shortcuts small { font-size:.71rem; }
+  main .trip-controls label { justify-content:stretch; }
+  .route-inspiration .route-poster { min-height:100px; }
+}
+@media print {
+  .document-sheet { box-shadow:none; border-color:#888; border-radius:0; }
+  .document-mast,.document-mast .document-brand,.document-mast strong { color:#111; background:white; }
+  .document-mast { border-color:#111; }
+  .document-row,.document-total,.document-sheet .card { break-inside:avoid; }
+  .document-body { padding:1rem; }
+  .document-sheet * { animation:none !important; }
+}
