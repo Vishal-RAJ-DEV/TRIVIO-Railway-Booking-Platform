@@ -1,3 +1,4 @@
+const { legFare } = require('./fare.service');
 const prisma = require('../config/prisma');
 const logger = require('../config/logger');
 const inventoryProducer = require('../kafka/producer/inventory.producer');
@@ -62,6 +63,7 @@ const initializeInventory = async (eventData) => {
                     stationName: rs.stationName,
                     stationCode: rs.stationCode,
                     sequenceNumber: rs.sequenceNumber,
+                    distanceFromOrigin: rs.distanceFromOrigin,
                }));
                await tx.routeStop.createMany({ data: routeStopData });
                logger.info(`Persisted ${routeStopData.length} route stops for schedule ${scheduleId}`);
@@ -262,6 +264,15 @@ const getSeats = async (scheduleId, filters = {}) => {
      if (filters.fromSeq && filters.toSeq) {
           const fromSeq = parseInt(filters.fromSeq);
           const toSeq = parseInt(filters.toSeq);
+
+          if (schedule.trainNumber === '99007') {
+               const stops = await prisma.routeStop.findMany({ where: { scheduleId } });
+               const km = seq => stops.find(stop => stop.sequenceNumber === seq)?.distanceFromOrigin;
+               const total = Math.max(...stops.map(stop => stop.distanceFromOrigin));
+               seats = seats.map(seat => ({
+                    ...seat, price: legFare(schedule.trainNumber, seat.price, km(fromSeq), km(toSeq), total),
+               }));
+          }
 
           // Find all active segment locks that overlap with the requested segment
           const overlappingLocks = await prisma.seatSegmentLock.findMany({
@@ -850,8 +861,10 @@ const recountAndPublish = async (scheduleId) => {
 // One snapshot for the entire date strip. Only aggregate prices and counts
 // leave inventory. Occupied legacy seats without segment rows block every leg.
 const getSegmentSummaries = async (scheduleIds, from, to) => {
-     return prisma.$queryRaw`
-          SELECT i."scheduleId", i.status, s."seatType", s."travelClass",
+     const rows = await prisma.$queryRaw`
+          SELECT i."trainNumber", a."distanceFromOrigin" AS origin, b."distanceFromOrigin" AS destination,
+                 (SELECT MAX(r."distanceFromOrigin") FROM route_stops r WHERE r."scheduleId"=i."scheduleId") AS total,
+                 i."scheduleId", i.status, s."seatType", s."travelClass",
                  COUNT(*) FILTER (WHERE free.available)::int AS available,
                  MIN(s.price) FILTER (WHERE free.available) AS "minFare"
           FROM schedule_inventories i
@@ -871,8 +884,12 @@ const getSegmentSummaries = async (scheduleIds, from, to) => {
                              ELSE NOT locks.overlaps_leg END AS available
           ) free
           WHERE i."scheduleId" = ANY(${scheduleIds}::text[]) AND a."sequenceNumber" < b."sequenceNumber"
-          GROUP BY i."scheduleId", i.status, s."seatType", s."travelClass"
+          GROUP BY i."scheduleId", i.status, s."seatType", s."travelClass",
+                   i."trainNumber", a."distanceFromOrigin", b."distanceFromOrigin"
      `;
+     return rows.map(({ trainNumber, origin, destination, total, ...row }) => ({
+          ...row, minFare: legFare(trainNumber, row.minFare, origin, destination, total),
+     }));
 };
 
 module.exports = {

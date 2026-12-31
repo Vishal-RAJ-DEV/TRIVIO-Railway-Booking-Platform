@@ -1,3 +1,5 @@
+const { Prisma } = require('@prisma/client');
+const { cancellationQuote } = require('./cancellationQuote');
 const prisma = require('../config/prisma');
 const logger = require('../config/logger');
 const { config } = require('../config');
@@ -88,7 +90,7 @@ const recoverAttempt = async (eventKey, fingerprint, userId) => {
 };
 
 // --- SEGMENT BOOKING: Added fromStationId, toStationId, fromSeq, toSeq params ---
-const createBooking = async (userId, scheduleId, seatIds, passengers, idempotencyKey, fromStationId, toStationId, fromSeq, toSeq) => {
+const createBooking = async (userId, scheduleId, seatIds, passengers, idempotencyKey, fromStationId, toStationId, fromSeq, toSeq, standbyId = null) => {
      // 1. Validate input
      if (!scheduleId || !seatIds || !Array.isArray(seatIds) || seatIds.length === 0) {
           throw new BadRequestError('scheduleId and seatIds (non-empty array) are required');
@@ -180,6 +182,14 @@ const createBooking = async (userId, scheduleId, seatIds, passengers, idempotenc
      try {
           // 6. Reserve the attempt atomically with the booking.
           booking = await prisma.$transaction(async tx => {
+               const priority = await tx.waitEntry.findFirst({
+                    where: { scheduleId, fromStationId, toStationId, status: 'WAITING',
+                         travelClass: { in: [...new Set(bookingSeats.map(s => s.travelClass || 'STANDARD'))] } },
+                    orderBy: { position: 'asc' },
+               });
+               if ((priority?.id || null) !== standbyId) {
+                    throw new ConflictError('A waiting passenger has priority. Refresh availability.');
+               }
                const row = await tx.booking.create({
                     data: {
                          userId,
@@ -220,6 +230,13 @@ const createBooking = async (userId, scheduleId, seatIds, passengers, idempotenc
                     include: { seats: true, passengers: true },
                });
 
+               if (standbyId) {
+                    const claim = await tx.waitEntry.updateMany({
+                         where: { id: standbyId, userId, status: 'WAITING', bookingId: null, price: { gte: totalAmount } },
+                         data: { bookingId: row.id },
+                    });
+                    if (!claim.count) throw new ConflictError('This queue entry has changed');
+               }
                await tx.idempotencyRecord.create({
                     data: { eventKey, response: { bookingId: row.id, fingerprint, journey } },
                });
@@ -239,6 +256,7 @@ const createBooking = async (userId, scheduleId, seatIds, passengers, idempotenc
 
           // The order may be resumed through the authenticated booking detail.
           const response = {
+               pnr: booking.pnr,
                bookingId: booking.id,
                status: booking.status,
                totalAmount: booking.totalAmount,
@@ -366,6 +384,7 @@ const handlePaymentSuccess = async (paymentOrderId, gatewayPaymentId, amount) =>
 
                await bookingProducer.publishBookingConfirmed({
                     bookingId: booking.id,
+                    pnr: booking.pnr,
                     userId: booking.userId,
                     email: userInfo.confirmationEmails === false ? undefined : userInfo.email,
                     firstName: userInfo.firstName,
@@ -675,6 +694,8 @@ const getBooking = async (bookingId, userId) => {
                currency: payment.currency, keyId: payment.keyId,
           } : null,
           id: booking.id,
+          pnr: booking.pnr,
+          cancellationQuote: cancellationQuote(booking, payment),
           status: booking.status,
           scheduleId: booking.scheduleId,
           trainId: booking.trainId,
@@ -730,7 +751,7 @@ const getUserBookings = async (userId, { status, period, search, page = 1, limit
           if (typeof search !== 'string' || search.length > 100) throw new BadRequestError('Invalid search');
           const contains = search.trim();
           where.OR = [
-               ...['id', 'trainName', 'trainNumber'].map(key => ({ [key]: { contains, mode: 'insensitive' } })),
+               ...['id', 'pnr', 'trainName', 'trainNumber'].map(key => ({ [key]: { contains, mode: 'insensitive' } })),
                ...['from', 'to'].flatMap(stop => ['name', 'code'].map(field => ({
                     journey: { path: [stop, field], string_contains: contains, mode: 'insensitive' },
                }))),
@@ -755,6 +776,7 @@ const getUserBookings = async (userId, { status, period, search, page = 1, limit
      return {
           bookings: bookings.map(b => ({
                id: b.id,
+               pnr: b.pnr,
                journey: b.journey,
                status: b.status,
                scheduleId: b.scheduleId,
@@ -838,6 +860,10 @@ const handleScheduleCancelled = async (scheduleId) => {
           return;
      }
 
+     await prisma.waitEntry.updateMany({
+          where: { scheduleId, status: 'WAITING' },
+          data: { status: 'CLOSED', passenger: Prisma.DbNull },
+     });
      const activeBookings = await prisma.booking.findMany({
           where: {
                scheduleId,
@@ -930,7 +956,15 @@ const handleScheduleCancelled = async (scheduleId) => {
      }
 };
 
+async function getByPnr(pnr, userId) {
+     if (!/^\d{10}$/.test(pnr)) throw new BadRequestError('Enter a 10-digit TRIVIO PNR');
+     const row = await prisma.booking.findFirst({ where: { pnr, userId }, select: { id: true } });
+     if (!row) throw new NotFoundError('Booking not found');
+     return getBooking(row.id, userId);
+}
+
 module.exports = {
+     getByPnr,
      getJourney,
      createBooking,
      handlePaymentSuccess,

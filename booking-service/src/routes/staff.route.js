@@ -13,13 +13,13 @@ router.use((req, res, next) => {
 });
 
 const fields = {
-     id: true, userId: true, scheduleId: true, trainName: true, trainNumber: true, status: true,
+     id: true, pnr: true, userId: true, scheduleId: true, trainName: true, trainNumber: true, status: true,
      seatCount: true, totalAmount: true, createdAt: true, updatedAt: true, paymentOrderId: true,
      boardingAt: true, departureDate: true, journey: true,
 };
 
 router.get('/bookings', asyncHandler(async (req, res) => {
-     const where = searchFields(req.query, ['id', 'trainNumber', 'trainName', 'userId']);
+     const where = searchFields(req.query, ['id', 'pnr', 'trainNumber', 'trainName', 'userId']);
      if (req.query.userId) where.userId = req.query.userId;
      if (req.query.status) where.status = req.query.status;
      const data = await pageOf(prisma.booking, where, req.query, { select: fields });

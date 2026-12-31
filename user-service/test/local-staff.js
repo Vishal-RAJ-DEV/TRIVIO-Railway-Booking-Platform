@@ -83,6 +83,13 @@ test('staff permissions, protected accounts, suspension, audit and service bound
                [bookingId, target.id, randomUUID(), randomUUID()]);
           const results = await support.request('admins/bookings?userId=' + target.id);
           assert.equal(results.data.items[0].id, bookingId);
+          const { pnr } = results.data.items[0];
+          assert.match(pnr, /^\d{10}$/);
+          assert.equal((await target.request('bookings/pnr/' + pnr)).data.id, bookingId);
+          await support.request('bookings/pnr/' + pnr, 404);
+          await target.request('bookings/pnr/invalid', 400);
+          assert.deepEqual((await target.request('bookings/standby')).data, []);
+          await target.request('bookings/standby', 400, { travelClass: 'UNKNOWN' });
           await ops.request(bookingPath + '/notes', 403, { reason });
           await support.request(bookingPath + '/notes', 200, { reason });
           const detail = (await support.request(bookingPath)).data;

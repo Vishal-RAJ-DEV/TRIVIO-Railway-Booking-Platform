@@ -217,6 +217,7 @@ function getBookingConfirmedTemplate(data) {
       </p>
 
       <div style="background: #F4F4FF; padding: 15px; border-radius: 8px; margin: 20px 0;">
+        ${data.pnr ? '<p><strong>TRIVIO PNR</strong> ' + data.pnr + '</p>' : ''}
         <p style="margin: 5px 0; font-size: 16px;"><strong>Booking ID:</strong> ${bookingId}</p>
         <p style="margin: 5px 0; font-size: 16px;"><strong>Train:</strong> ${trainName} (${trainNumber})</p>
       </div>

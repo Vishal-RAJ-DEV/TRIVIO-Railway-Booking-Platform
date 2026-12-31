@@ -60,6 +60,10 @@ async function cleanExpiredBookings() {
           return;
      }
 
+     // Allocation failure must never delay cleanup of expiring holds.
+     require('../services/standby.service').promote().catch(error =>
+          logger.error('Standby sweep failed', { error: error.message }));
+
      try {
           const expiredBookings = await prisma.booking.findMany({
                where: {

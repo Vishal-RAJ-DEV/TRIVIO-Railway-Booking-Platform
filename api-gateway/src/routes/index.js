@@ -138,6 +138,11 @@ router.get(
 // ===========================
 const bookingServiceProxy = createProxy('bookingService', config.SERVICES.BOOKING_SERVICE_URL);
 
+router.get('/bookings/pnr/:pnr', requireAuth, combinedRateLimit(), bookingServiceProxy);
+router.get('/bookings/standby', requireAuth, combinedRateLimit(), bookingServiceProxy);
+router.post('/bookings/standby', requireAuth, endpointRateLimit(5, 60000), bookingServiceProxy);
+router.delete('/bookings/standby/:id', requireAuth, combinedRateLimit(), bookingServiceProxy);
+
 router.get('/bookings/journeys/:scheduleId', requireAuth, combinedRateLimit(), bookingServiceProxy);
 
 router.post(

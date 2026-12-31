@@ -2,6 +2,28 @@ const asyncHandler = require('../utils/asyncHandler');
 const { BadRequestError } = require('../utils/error');
 const bookingService = require('../services/booking.service');
 
+const standby = require('../services/standby.service');
+
+exports.lookupPnr = asyncHandler(async (req, res) => {
+     const data = await bookingService.getByPnr(req.params.pnr, req.user.id);
+     res.json({ success: true, data });
+});
+
+exports.joinStandby = asyncHandler(async (req, res) => {
+     const data = await standby.join(req.user.id, req.body || {});
+     res.status(201).json({ success: true, data });
+});
+
+exports.leaveStandby = asyncHandler(async (req, res) => {
+     await standby.leave(req.user.id, req.params.id);
+     res.json({ success: true });
+});
+
+exports.listStandby = asyncHandler(async (req, res) => {
+     const data = await standby.list(req.user.id);
+     res.json({ success: true, data });
+});
+
 exports.createBooking = asyncHandler(async (req, res) => {
      const userId = req.user.id;
      const { scheduleId, seatIds, passengers, idempotencyKey, fromStationId, toStationId, fromSeq, toSeq } = req.body; // --- SEGMENT BOOKING: added segment params

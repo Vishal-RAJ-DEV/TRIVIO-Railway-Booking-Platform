@@ -72,12 +72,13 @@ model SeatInventory {
 // Stores the ordered list of stations for each schedule, populated from SCHEDULE_CREATED event.
 // Used to resolve station IDs to sequence numbers for segment overlap checks.
 model RouteStop {
-  id             String @id @default(uuid())
-  scheduleId     String
-  stationId      String
-  stationName    String
-  stationCode    String
-  sequenceNumber Int
+  distanceFromOrigin Float?
+  id                 String @id @default(uuid())
+  scheduleId         String
+  stationId          String
+  stationName        String
+  stationCode        String
+  sequenceNumber     Int
 
   @@unique([scheduleId, stationId])
   @@unique([scheduleId, sequenceNumber])

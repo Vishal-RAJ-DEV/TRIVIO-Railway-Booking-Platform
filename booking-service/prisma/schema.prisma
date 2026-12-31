@@ -34,6 +34,7 @@ enum SagaStepStatus {
 }
 
 model Booking {
+  pnr            String        @unique @default(dbgenerated("nextval('booking_pnr_seq'::regclass)::text"))
   id             String        @id @default(uuid())
   userId         String
   scheduleId     String
@@ -68,6 +69,27 @@ model Booking {
   @@index([status])
   @@index([lockExpiresAt, status])
   @@map("bookings")
+}
+
+model WaitEntry {
+  id            String   @id @default(uuid())
+  position      Int      @unique @default(autoincrement())
+  userId        String
+  scheduleId    String
+  fromStationId String
+  toStationId   String
+  travelClass   String
+  journey       Json
+  passenger     Json?
+  price         Float
+  boardingAt    DateTime
+  status        String   @default("WAITING")
+  bookingId     String?  @unique
+  createdAt     DateTime @default(now())
+
+  @@index([scheduleId, fromStationId, toStationId, travelClass, status, position], map: "wait_queue_order")
+  @@index([userId, status])
+  @@map("wait_entries")
 }
 
 model BookingSeat {
