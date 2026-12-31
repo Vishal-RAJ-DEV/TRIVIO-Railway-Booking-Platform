@@ -38,6 +38,9 @@ model ScheduleInventory {
 }
 
 model SeatInventory {
+  coachCode           String?
+  travelClass         String?
+  berthNumber         Int?
   id                  String     @id @default(uuid())
   scheduleInventoryId String
   scheduleId          String
@@ -56,6 +59,7 @@ model SeatInventory {
 
   scheduleInventory ScheduleInventory @relation(fields: [scheduleInventoryId], references: [id], onDelete: Cascade)
 
+  @@unique([scheduleId, coachCode, berthNumber])
   @@unique([scheduleId, seatId])
   @@unique([scheduleId, seatNumber])
   @@index([scheduleId, status])
@@ -88,8 +92,8 @@ model SeatSegmentLock {
   id            String     @id @default(uuid())
   scheduleId    String
   seatId        String
-  fromSeq       Int        // sequenceNumber of boarding station
-  toSeq         Int        // sequenceNumber of alighting station
+  fromSeq       Int // sequenceNumber of boarding station
+  toSeq         Int // sequenceNumber of alighting station
   status        SeatStatus @default(LOCKED)
   lockedBy      String?
   lockedAt      DateTime?

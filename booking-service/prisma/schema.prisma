@@ -1,5 +1,5 @@
 generator client {
-  provider        = "prisma-client-js"
+  provider = "prisma-client-js"
 }
 
 datasource db {
@@ -42,15 +42,14 @@ model Booking {
   trainName      String
   journey        Json?
   boardingAt     DateTime?
-  @@index([userId, boardingAt])
   departureDate  DateTime      @db.Date
   status         BookingStatus @default(PENDING)
   totalAmount    Float         @default(0)
   seatCount      Int
-  fromStationId  String?       // --- SEGMENT BOOKING: boarding station ID
-  toStationId    String?       // --- SEGMENT BOOKING: alighting station ID
-  fromSeq        Int?          // --- SEGMENT BOOKING: sequence number of boarding station
-  toSeq          Int?          // --- SEGMENT BOOKING: sequence number of alighting station
+  fromStationId  String? // --- SEGMENT BOOKING: boarding station ID
+  toStationId    String? // --- SEGMENT BOOKING: alighting station ID
+  fromSeq        Int? // --- SEGMENT BOOKING: sequence number of boarding station
+  toSeq          Int? // --- SEGMENT BOOKING: sequence number of alighting station
   idempotencyKey String        @unique
   paymentOrderId String?       @unique
   lockExpiresAt  DateTime?
@@ -63,6 +62,7 @@ model Booking {
   passengers Passenger[]
   sagaLog    SagaLog[]
 
+  @@index([userId, boardingAt])
   @@index([userId])
   @@index([scheduleId])
   @@index([status])
@@ -71,16 +71,20 @@ model Booking {
 }
 
 model BookingSeat {
-  id         String   @id @default(uuid())
-  bookingId  String
-  seatId     String
-  seatNumber Int
-  seatType   String
-  price      Float
-  createdAt  DateTime @default(now())
+  coachCode   String?
+  travelClass String?
+  berthNumber Int?
+  id          String   @id @default(uuid())
+  bookingId   String
+  seatId      String
+  seatNumber  Int
+  seatType    String
+  price       Float
+  createdAt   DateTime @default(now())
 
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
+  @@unique([bookingId, coachCode, berthNumber])
   @@unique([bookingId, seatId])
   @@map("booking_seats")
 }

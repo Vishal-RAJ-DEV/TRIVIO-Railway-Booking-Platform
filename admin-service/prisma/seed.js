@@ -6,7 +6,7 @@ const { connectProducer, disconnectProducer } = require('../src/config/kafka');
 const stationService = require('../src/services/station.service');
 const trainService = require('../src/services/train.service');
 const scheduleService = require('../src/services/schedule.service');
-const { stations, trains, departureDates } = require('./railway.data');
+const { stations, trains, coachTrain, departureDates } = require('./railway.data');
 
 // Route and schedule events have different topics. Wait for the route projection
 // before publishing a schedule, or search may consume the schedule first.
@@ -45,7 +45,7 @@ const seed = async () => {
      }
 
      let created = 0;
-     for (const { stops, ...data } of trains) {
+     for (const { stops, ...data } of [...trains, coachTrain]) {
           const existing = await prisma.train.findUnique({ where: { trainNumber: data.trainNumber } });
           if (existing && (existing.trainName !== data.trainName || existing.coachName !== data.coachName)) {
                throw new Error('Conflicting train ' + data.trainNumber + '. Existing data was preserved.');

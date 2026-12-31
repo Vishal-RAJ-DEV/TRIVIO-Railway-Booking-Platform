@@ -53,6 +53,7 @@ const createSchedule = async (data) => {
                seatId: s.id,
                seatNumber: s.seatNumber,
                seatType: s.seatType,
+               coachCode: s.coachCode, travelClass: s.travelClass, berthNumber: s.berthNumber,
                price: s.price,
           })),
           route: train.route.routeStations.map((rs) => ({

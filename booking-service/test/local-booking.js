@@ -72,14 +72,18 @@ test('local booking, duplicate submission, confirmation, cancellation and releas
      t.mock.method(userClient, 'getUserById', async () => ({ email: 'test@example.invalid', firstName: 'Test' }));
      t.mock.method(producer, 'sendMessage', async () => {});
 
-     const response = await fetch('http://localhost:4002/trains?from=JP&to=BTE&date=' + departureDates().at(-1));
+     const coachTest = process.env.TEST_COACH === '1';
+     const origin = coachTest ? 'NDLS' : 'JP';
+     const destination = coachTest ? 'MMCT' : 'BTE';
+     const params = new URLSearchParams({ from: origin, to: destination, date: departureDates().at(-1) });
+     const response = await fetch('http://localhost:4002/trains?' + params);
      const { data } = await response.json();
-     const { schedule, from, to } = data.trains.find(train => train.trainNumber === '12196');
+     const { schedule, from, to } = data.trains.find(train => train.trainNumber === (coachTest ? '99007' : '12196'));
      const { scheduleId } = schedule;
      const getSeats = async () => (await inventoryClient.getSeats(scheduleId, {
           fromSeq: from.sequenceNumber, toSeq: to.sequenceNumber,
      })).seats;
-     const seat = (await getSeats()).find(row => row.status === 'AVAILABLE');
+     const seat = (await getSeats()).find(row => row.status === 'AVAILABLE' && (!coachTest || row.coachCode === 'B2'));
      assert.ok(seat);
      const submit = () => service.createBooking(userId, scheduleId, [seat.seatId],
           [saved], key,
@@ -89,7 +93,7 @@ test('local booking, duplicate submission, confirmation, cancellation and releas
      const recovered = await submit();
      assert.equal(recovered.bookingId, result.bookingId);
      assert.equal(recovered.paymentOrder.gatewayOrderId, 'test');
-     assert.equal(recovered.journey.from.code, 'JP');
+     assert.equal(recovered.journey.from.code, origin);
      await assert.rejects(service.createBooking(userId, scheduleId, [seat.seatId],
           [{ name: 'Changed', age: 30, gender: 'OTHER' }], key, from.stationId, to.stationId),
           err => err.code === 'ATTEMPT_CHANGED');
@@ -113,11 +117,18 @@ test('local booking, duplicate submission, confirmation, cancellation and releas
      await db.query('UPDATE "SavedPassenger" SET name=$1 WHERE id=$2', ['Edited Name', savedId]);
      const issued = await service.getBooking(result.bookingId, userId);
      assert.equal(issued.status, 'CONFIRMED');
+     if (coachTest) {
+          assert.equal(paymentClient.createPaymentOrder.mock.calls[0].arguments[1], 1250);
+          assert.equal(issued.totalAmount, 1250);
+          assert.equal(issued.seats[0].coachCode, 'B2');
+          assert.equal(issued.seats[0].berthNumber, seat.berthNumber);
+          assert.equal(issued.seats[0].travelClass, '3A');
+     }
      assert.equal(issued.passengers[0].name, 'Local Test');
      assert.equal(issued.passengers[0].seatId, seat.seatId);
      await assert.rejects(service.getBooking(result.bookingId, randomUUID()), /not found/i);
-     const history = await service.getUserBookings(userId, { period: 'upcoming', search: 'jp', status: 'CONFIRMED' });
-     assert.equal(history.bookings[0].journey.from.code, 'JP');
+     const history = await service.getUserBookings(userId, { period: 'upcoming', search: origin.toLowerCase(), status: 'CONFIRMED' });
+     assert.equal(history.bookings[0].journey.from.code, origin);
      assert.equal((await service.getUserBookings(userId, { period: 'past' })).pagination.total, 0);
      assert.equal(producer.sendMessage.mock.callCount(), 1);
      const confirmation = producer.sendMessage.mock.calls[0].arguments[2];

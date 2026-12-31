@@ -54,14 +54,18 @@ enum SeatType {
 }
 
 model Seat {
-  id         String   @id @default(uuid())
-  trainId    String
-  seatNumber Int // 1, 2, 3...
-  seatType   SeatType // LOWER, MIDDLE, UPPER etc
-  price      Float // Price for this seat type
+  coachCode   String?
+  travelClass String?
+  berthNumber Int?
+  id          String   @id @default(uuid())
+  trainId     String
+  seatNumber  Int // 1, 2, 3...
+  seatType    SeatType // LOWER, MIDDLE, UPPER etc
+  price       Float // Price for this seat type
 
   train Train @relation(fields: [trainId], references: [id], onDelete: Cascade)
 
+  @@unique([trainId, coachCode, berthNumber])
   @@unique([trainId, seatNumber])
   @@map("seats")
 }

@@ -4,17 +4,17 @@ const trainService = require('../services/train.service');
 
 
 exports.createTrain = asyncHandler(async(req, res) =>{
-     const {trainNumber, trainName, coachName, seats} = req.body;
+     const {trainNumber, trainName, coachName, seats, coaches} = req.body;
 
-     if(!trainNumber || !trainName || !coachName || !seats){
+     if(!trainNumber || !trainName || !coachName || (!seats && !coaches)){
           throw new BadRequestError("trainNumber, trainName, and seats are required");
      }
 
-     if(seats.length === 0){
-          throw new BadRequestError("Atleast one seat must be defined...")
+     if(seats && (!Array.isArray(seats) || seats.length === 0 || coaches)){
+          throw new BadRequestError("Use either a coach plan or a non-empty seat list")
      }
 
-     const train = await trainService.createTrain({trainNumber, trainName, coachName, seats});
+     const train = await trainService.createTrain({trainNumber, trainName, coachName, seats, coaches});
      return res.status(201).json({
           success: true,
           message: "Train added successfully",

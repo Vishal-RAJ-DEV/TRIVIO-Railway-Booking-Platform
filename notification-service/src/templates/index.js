@@ -232,7 +232,7 @@ function getBookingConfirmedTemplate(data) {
       <div style="margin: 20px 0;">
         <h3 style="color: #333; margin-bottom: 10px;">Seats:</h3>
         ${seats.map(s => `
-          <p style="margin: 5px 0;">Seat ${s.seatNumber} — ${s.seatType} (₹${s.price})</p>
+          <p style="margin: 5px 0;">Seat ${s.coachCode ? s.coachCode + '-' + s.berthNumber + ' (' + s.travelClass + ')' : s.seatNumber} — ${s.seatType} (₹${s.price})</p>
         `).join('')}
       </div>` : ''}
 

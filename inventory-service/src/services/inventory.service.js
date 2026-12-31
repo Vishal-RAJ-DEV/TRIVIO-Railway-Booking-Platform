@@ -47,6 +47,7 @@ const initializeInventory = async (eventData) => {
                seatId: seat.seatId,
                seatNumber: seat.seatNumber,
                seatType: seat.seatType,
+               coachCode: seat.coachCode, travelClass: seat.travelClass, berthNumber: seat.berthNumber,
                price: seat.price,
                status: 'AVAILABLE',
           }));
@@ -248,6 +249,7 @@ const getSeats = async (scheduleId, filters = {}) => {
                seatId: true,
                seatNumber: true,
                seatType: true,
+               coachCode: true, travelClass: true, berthNumber: true,
                price: true,
                status: true,
                lockedBy: true,
@@ -849,7 +851,7 @@ const recountAndPublish = async (scheduleId) => {
 // leave inventory. Occupied legacy seats without segment rows block every leg.
 const getSegmentSummaries = async (scheduleIds, from, to) => {
      return prisma.$queryRaw`
-          SELECT i."scheduleId", i.status, s."seatType",
+          SELECT i."scheduleId", i.status, s."seatType", s."travelClass",
                  COUNT(*) FILTER (WHERE free.available)::int AS available,
                  MIN(s.price) FILTER (WHERE free.available) AS "minFare"
           FROM schedule_inventories i
@@ -869,7 +871,7 @@ const getSegmentSummaries = async (scheduleIds, from, to) => {
                              ELSE NOT locks.overlaps_leg END AS available
           ) free
           WHERE i."scheduleId" = ANY(${scheduleIds}::text[]) AND a."sequenceNumber" < b."sequenceNumber"
-          GROUP BY i."scheduleId", i.status, s."seatType"
+          GROUP BY i."scheduleId", i.status, s."seatType", s."travelClass"
      `;
 };
 

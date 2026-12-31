@@ -204,6 +204,7 @@ const createBooking = async (userId, scheduleId, seatIds, passengers, idempotenc
                                    seatId: seat.seatId,
                                    seatNumber: seat.seatNumber,
                                    seatType: seat.seatType,
+                                   coachCode: seat.coachCode, travelClass: seat.travelClass, berthNumber: seat.berthNumber,
                                    price: seat.price,
                               })),
                          },
@@ -246,6 +247,7 @@ const createBooking = async (userId, scheduleId, seatIds, passengers, idempotenc
                     seatId: s.seatId,
                     seatNumber: s.seatNumber,
                     seatType: s.seatType,
+                    coachCode: s.coachCode, travelClass: s.travelClass, berthNumber: s.berthNumber,
                     price: s.price,
                })),
                passengers: booking.passengers.map(p => ({
@@ -376,6 +378,7 @@ const handlePaymentSuccess = async (paymentOrderId, gatewayPaymentId, amount) =>
                     seats: booking.seats.map(s => ({
                          seatNumber: s.seatNumber,
                          seatType: s.seatType,
+                         coachCode: s.coachCode, travelClass: s.travelClass, berthNumber: s.berthNumber,
                          price: s.price,
                     })),
                     passengers: booking.passengers.map(p => ({
@@ -691,6 +694,7 @@ const getBooking = async (bookingId, userId) => {
                seatId: s.seatId,
                seatNumber: s.seatNumber,
                seatType: s.seatType,
+               coachCode: s.coachCode, travelClass: s.travelClass, berthNumber: s.berthNumber,
                price: s.price,
           })),
           passengers: booking.passengers.map(p => ({
@@ -767,6 +771,7 @@ const getUserBookings = async (userId, { status, period, search, page = 1, limit
                     seatId: s.seatId,
                     seatNumber: s.seatNumber,
                     seatType: s.seatType,
+                    coachCode: s.coachCode, travelClass: s.travelClass, berthNumber: s.berthNumber,
                     price: s.price,
                })),
                passengers: b.passengers.map(p => ({

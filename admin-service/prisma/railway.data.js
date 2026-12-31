@@ -69,6 +69,18 @@ const trains = [
      ]),
 ];
 
+// Fictional service and fixed class fares for local checkout tests only.
+const coachTrain = {
+     trainNumber: '99007', trainName: 'Trivio Demo Express', coachName: 'S1 / B1 / B2 / A1',
+     stops: trains[0].stops,
+     coaches: [
+          { coachCode: 'S1', travelClass: 'SL', bays: 9, price: 550 },
+          { coachCode: 'B1', travelClass: '3A', bays: 9, price: 1250 },
+          { coachCode: 'B2', travelClass: '3A', bays: 9, price: 1250 },
+          { coachCode: 'A1', travelClass: '2A', bays: 9, price: 1850 },
+     ],
+};
+
 const departureDates = (now = new Date()) => {
      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
      const date = new Date(today + 'T00:00:00Z');
@@ -78,4 +90,4 @@ const departureDates = (now = new Date()) => {
      });
 };
 
-module.exports = { stations, trains, departureDates };
+module.exports = { stations, trains, coachTrain, departureDates };

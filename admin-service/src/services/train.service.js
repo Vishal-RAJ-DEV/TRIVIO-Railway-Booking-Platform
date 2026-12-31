@@ -4,8 +4,11 @@ const { BadRequestError, ConflictError, NotFoundError } = require("../utils/erro
 const adminProducer = require('../kafka/producer/admin.producer');
 const logger = require("../config/logger");
 
+const { buildSeats } = require('./coach.service');
+
 const createTrain = async (data) => {
-     const { trainNumber, trainName, coachName, seats } = data;
+     const { trainNumber, trainName, coachName, coaches } = data;
+     const seats = coaches ? buildSeats(coaches) : data.seats;
      const existing = await prisma.train.findUnique(
           { where: { trainNumber } }
      )
@@ -29,6 +32,7 @@ const createTrain = async (data) => {
                     create: seats.map((seat) => ({
                          seatNumber: seat.seatNumber,
                          seatType: seat.seatType,
+                         ...(coaches && { coachCode: seat.coachCode, travelClass: seat.travelClass, berthNumber: seat.berthNumber }),
                          price: seat.price
                     }))
                }

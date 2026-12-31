@@ -31,7 +31,7 @@ router.get('/bookings/:id', asyncHandler(async (req, res) => {
           where: { id: req.params.id },
           select: {
                ...fields, failureReason: true,
-               seats: { select: { seatNumber: true, seatType: true } },
+               seats: { select: { seatNumber: true, seatType: true, coachCode: true, travelClass: true, berthNumber: true } },
                sagaLog: { orderBy: { createdAt: 'asc' }, select: { step: true, status: true, createdAt: true } },
           },
      });

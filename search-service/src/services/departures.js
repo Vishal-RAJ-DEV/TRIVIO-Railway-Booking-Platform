@@ -49,6 +49,18 @@ function departures(train, query, now = Date.now()) {
      return result;
 }
 
+function summarizeClasses(rows) {
+     const classes = new Map();
+     for (const { travelClass, available, minFare } of rows) {
+          if (!travelClass) continue;
+          const item = classes.get(travelClass) || { travelClass, available: 0, minFare: null };
+          item.available += available;
+          if (minFare != null) item.minFare = Math.min(item.minFare ?? Infinity, minFare);
+          classes.set(travelClass, item);
+     }
+     return [...classes.values()].sort((a, b) => (a.minFare ?? Infinity) - (b.minFare ?? Infinity));
+}
+
 function summarize(query, trips, rows) {
      const groups = new Map();
      for (const row of rows) {
@@ -68,7 +80,7 @@ function summarize(query, trips, rows) {
           if (available == null) day.available = null;
           else if (day.available != null) day.available += available;
           if (minFare != null) day.minFare = Math.min(day.minFare ?? Infinity, minFare);
-          if (trip.date === query.date) trains.push({ ...trip, available, minFare, berths });
+          if (trip.date === query.date) trains.push({ ...trip, available, minFare, berths, classes: summarizeClasses(berths) });
      }
      return { days, trains };
 }
