@@ -1,5 +1,6 @@
 import { seatLabel } from '../utils/coaches';
 import { Link } from 'react-router-dom';
+import ChangeTrip from '../components/booking/ChangeTrip';
 import RunningStatus from '../components/booking/RunningStatus';
 import JourneyTimes from '../components/booking/JourneyTimes';
 import PaymentButton from '../components/booking/PaymentButton';
@@ -55,7 +56,7 @@ export default function BookingDetailPage() {
 
   if (!booking) return null;
 
-  const canCancel = !error && (booking.status === 'CONFIRMED' ||
+  const canCancel = !error && ((booking.status === 'CONFIRMED' && booking.canChange !== false) ||
     (booking.status === 'PAYMENT_PENDING' && booking.paymentOrder && !sessionStorage.getItem('trivio.verifying.' + booking.id)));
 
   return (
@@ -143,7 +144,7 @@ export default function BookingDetailPage() {
               <tr key={s.seatId} className="border-b border-gray-50">
                 <td className="py-2">{seatLabel(s)} {s.travelClass && <small>({s.travelClass})</small>}</td>
                 <td className="py-2">{formatSeatType(s.seatType)}</td>
-                <td className="py-2 text-right">{formatCurrency(s.price)}</td>
+                <td className="py-2 text-right">{s.quota === 'SENIOR' && 'Senior (-10%) · '}{formatCurrency(s.price)}</td>
               </tr>
             ))}
           </tbody>
@@ -177,6 +178,8 @@ export default function BookingDetailPage() {
         </div>
       )}
 
+      {!error && <ChangeTrip key={booking.id} booking={booking} refresh={refresh} />}
+      {booking.status === 'CONFIRMED' && booking.canChange === false && <p>Changes closed at boarding.</p>}
       {canCancel && (
         <Button variant="danger" onClick={() => { setCancelError(''); setShowCancel(true); }} className="w-full">
           Cancel Booking

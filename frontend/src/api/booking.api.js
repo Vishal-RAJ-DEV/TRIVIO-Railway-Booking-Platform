@@ -25,5 +25,6 @@ export const bookingApi = {
 
   verifyPayment: (id, data) => client.post(`/bookings/bookings/${id}/verify-payment`, data).then((r) => r.data),
 
-  cancel: (id) => client.post(`/bookings/bookings/${id}/cancel`).then((r) => r.data),
+  cancelPassenger: (id, passengerId) => client.post(`/bookings/bookings/${id}/passengers/${passengerId}/cancel`),
+  cancel: (id, replacementPnr) => client.post(`/bookings/bookings/${id}/cancel`, replacementPnr ? { replacementPnr } : undefined).then((r) => r.data),
 };

@@ -16,12 +16,16 @@ export default function BookingPage() {
   const { selectedTrain: train, scheduleId, selectedSeats, reset } = useBookingStore();
   const userId = useAuthStore(s => s.user.id);
   const seats = useMemo(() => Array.from(selectedSeats.values()), [selectedSeats]);
+  const [senior, setSenior] = useState(false);
   const [review, setReview] = useState(null);
   const [error, setError] = useState('');
   const { register, setValue, handleSubmit, formState: { errors, isSubmitting } } = useForm();
 
   if (!seats.length || !train?.from || !train?.to) return <Navigate replace to="/bookings" />;
-  const total = seats.reduce((sum, seat) => sum + seat.price, 0);
+  const base = seats.reduce((sum, seat) => sum + seat.price, 0);
+  const fares = seats.map((seat, index) => senior && review?.[index]?.age >= 60
+    ? { ...seat, price: Math.round(seat.price * 90) / 100 } : seat);
+  const total = fares.reduce((sum, seat) => sum + Math.round(seat.price * 100), 0) / 100;
   const submit = async ({ passengers }) => {
     setError('');
     if (!review) {
@@ -31,14 +35,14 @@ export default function BookingPage() {
     const seatIds = seats.map(s => s.seatId);
     const fromStationId = train.from.stationId;
     const toStationId = train.to.stationId;
-    const scope = JSON.stringify([userId, scheduleId, fromStationId, toStationId, seatIds]);
+    const scope = JSON.stringify([userId, scheduleId, fromStationId, toStationId, seatIds, senior]);
     try {
       // Preserve just an opaque retry key and selection IDs. Passenger data stays in memory.
       const saved = JSON.parse(sessionStorage.getItem('trivio.attempt'));
       const key = saved?.scope === scope ? saved.key : crypto.randomUUID();
       sessionStorage.setItem('trivio.attempt', JSON.stringify({ scope, key }));
       const { data } = await bookingApi.create({
-        scheduleId, seatIds, passengers: review, idempotencyKey: key, fromStationId, toStationId,
+        scheduleId, seatIds, ...(senior && { senior }), passengers: review, idempotencyKey: key, fromStationId, toStationId,
       });
       sessionStorage.removeItem('trivio.attempt');
       reset();
@@ -53,7 +57,14 @@ export default function BookingPage() {
       <span className="eyebrow">Seats / Travelers / Review</span>
       <h1 className="section-heading mb-6">{review ? 'Review your journey' : 'Passenger details'}</h1>
       <JourneyTimes journey={train} />
-      <BookingSummary train={train} seats={seats} totalPrice={total} />
+      {train.trainNumber === '99007' && review && <div className="card mb-4 space-y-2">
+        <label className="font-bold flex gap-3 items-center"><input type="checkbox" checked={senior}
+          onChange={e => setSenior(e.target.checked)} disabled={isSubmitting || !review.some(p => p.age >= 60)} />
+          Use senior quota for passengers aged 60+</label>
+        <p className="text-sm">Demo policy · 10% off based on declared age. Four concessions per departure, subject to availability at checkout. All other fares are General.</p>
+      </div>}
+      <BookingSummary train={train} seats={fares} totalPrice={total} />
+      {review && <p className="mb-4 text-sm">Base fare {formatCurrency(base)} · Discount {formatCurrency(base - total)} · Full refund before boarding. No cancellation fee.</p>}
       <form onSubmit={handleSubmit(submit)}>
         <div className="card mb-5" hidden={!!review}>
           <PassengerList setValue={setValue} seats={seats} register={register} errors={errors} />

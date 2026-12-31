@@ -2,6 +2,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import ChangeTrip from '../src/components/booking/ChangeTrip';
+import { bookingApi } from '../src/api/booking.api';
 import TravelHub from '../src/pages/TravelHub';
 import { travelApi } from '../src/api/travel.api';
 import { adminApi } from '../src/api/admin.api';
@@ -40,6 +42,31 @@ it('removes the payment prompt at expiry without another request', async () => {
     expect(screen.queryByText('Review and pay')).toBeNull();
     expect(alerts).toHaveBeenCalledTimes(1);
   } finally { vi.useRealTimers(); }
+});
+
+it('quotes a single seat, then requires explicit confirmation for a replacement', async () => {
+  HTMLDialogElement.prototype.showModal = vi.fn();
+  HTMLDialogElement.prototype.close = vi.fn();
+  const booking = { id: 'old', status: 'CONFIRMED', canChange: true, totalAmount: 300,
+    scheduleId: 'first', journey: { from: { code: 'JP' }, to: { code: 'BTE' } },
+    passengers: [{ id: 'a', name: 'Asha', seatId: '1' }, { id: 'b', name: 'Dev', seatId: '2' }],
+    seats: [{ seatId: '1', seatNumber: 1, price: 100 }, { seatId: '2', seatNumber: 2, price: 200 }] };
+  const partial = vi.spyOn(bookingApi, 'cancelPassenger').mockResolvedValue({});
+  const cancel = vi.spyOn(bookingApi, 'cancel').mockResolvedValue({});
+  vi.spyOn(bookingApi, 'byPnr').mockResolvedValue({ ...booking, scheduleId: 'second', id: 'other', pnr: '1234567890' });
+  render(<MemoryRouter><ChangeTrip booking={booking} refresh={vi.fn()} /></MemoryRouter>);
+  click(/Cancel Asha/);
+  expect(screen.getByText(/Expected refund/).textContent).toContain('100');
+  expect(partial).not.toHaveBeenCalled();
+  click('Confirm passenger cancellation');
+  await waitFor(() => expect(screen.queryByText('Confirm passenger cancellation')).toBeNull());
+  expect(partial).toHaveBeenCalledWith('old', 'a');
+  change('Confirmed replacement PNR', '1234567890');
+  click('Review replacement');
+  await screen.findByText('Cancel original trip');
+  expect(cancel).not.toHaveBeenCalled();
+  click('Cancel original trip');
+  await waitFor(() => expect(cancel).toHaveBeenCalledWith('old', '1234567890'));
 });
 
 it('opens a saved train for a new date and removes it', async () => {

@@ -34,6 +34,7 @@ function Details({ user, preferences, run, busy }) {
     event.preventDefault();
     const fields = Object.fromEntries(new FormData(event.currentTarget));
     if (preferences) {
+      fields.offerEmails = !!fields.offerEmails;
       fields.confirmationEmails = !!fields.confirmationEmails;
       fields.preferredBerth ||= null;
     }
@@ -57,7 +58,8 @@ function Details({ user, preferences, run, busy }) {
         </select>
       </label>
       <label className="flex items-center gap-3"><input type="checkbox" name="confirmationEmails" defaultChecked={user.confirmationEmails !== false} />Email me booking confirmations</label>
-      <p className="text-sm text-gray-600">Security codes, cancellation and failure notices stay on.</p>
+      <label className="flex items-center gap-3"><input type="checkbox" name="offerEmails" defaultChecked={!!user.offerEmails} />Email me when a waitlisted seat is on hold</label>
+      <p className="text-sm text-gray-600">Check your inbox in TRIVIO for time-sensitive offers. Security codes, cancellation and failure notices stay on.</p>
     </> : <>
       <div className="grid sm:grid-cols-2 gap-4">
         <Input label="First name" name="firstName" defaultValue={user.firstName} required maxLength={100} />
