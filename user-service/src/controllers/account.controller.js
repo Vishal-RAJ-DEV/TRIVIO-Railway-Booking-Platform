@@ -8,6 +8,11 @@ const handle = fn => asyncHandler(async (req, res) => {
      res.json({ success: true, data });
 });
 
+const travel = require('../services/travel.service');
+exports.travelSaves = handle(req => travel.list(req.user.id));
+exports.saveTravel = handle(req => travel.save(req.user.id, req.body || {}));
+exports.removeTravel = handle(req => travel.remove(req.user.id, req.params.id));
+
 exports.passengers = handle(req => account.passengers(req.user.id));
 exports.savePassenger = handle(req => account.savePassenger(req.user.id, req.params.id, req.body || {}));
 exports.removePassenger = handle(req => account.removePassenger(req.user.id, req.params.id));

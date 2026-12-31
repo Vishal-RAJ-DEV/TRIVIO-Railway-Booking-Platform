@@ -1,5 +1,6 @@
 const express = require('express');
 const { requireAuth } = require('../middlewares/auth.middleware');
+const { callService } = require('../services/staff.service');
 const staffRoutes = require('./staff.route');
 const { createProxy, getCircuitBreakerStatus } = require('../services/proxy');
 const { ipRateLimit, endpointRateLimit, combinedRateLimit } = require('../middlewares/rateLimiting.middleware')
@@ -60,6 +61,9 @@ router.post('/users/auth/forgot-password', endpointRateLimit(5, 3600000), userSe
 router.post('/users/auth/reset-password', endpointRateLimit(10, 3600000), userServiceProxy);
 
 // private routes
+router.get('/users/user/travel-saves', requireAuth, combinedRateLimit(), userServiceProxy);
+router.post('/users/user/travel-saves', requireAuth, combinedRateLimit(), userServiceProxy);
+router.delete('/users/user/travel-saves/:id', requireAuth, combinedRateLimit(), userServiceProxy);
 router.get('/users/user/passengers', requireAuth, combinedRateLimit(), userServiceProxy);
 router.post('/users/user/passengers', requireAuth, combinedRateLimit(), userServiceProxy);
 router.put('/users/user/passengers/:id', requireAuth, combinedRateLimit(), userServiceProxy);
@@ -95,6 +99,16 @@ router.use('/admins', requireAuth, combinedRateLimit(), staffRoutes);
 // SEARCH SERVICE ROUTES (public - no auth required)
 // ===========================
 const searchServiceProxy = createProxy('searchService', config.SERVICES.SEARCH_SERVICE_URL);
+
+router.get('/search/running/:id', endpointRateLimit(60, 60000), async (req, res) => {
+     if (!/^[a-zA-Z0-9_-]{1,100}$/.test(req.params.id)) return res.sendStatus(400);
+     try {
+          const result = await callService('public', 'ADMIN', '/staff/running/' + req.params.id);
+          res.set('Cache-Control', 'no-store').json(result);
+     } catch (error) {
+          res.sendStatus(error.response?.status === 404 ? 404 : 503);
+     }
+});
 
 router.get('/search/departures', endpointRateLimit(60, 60000), searchServiceProxy);
 
@@ -138,6 +152,8 @@ router.get(
 // ===========================
 const bookingServiceProxy = createProxy('bookingService', config.SERVICES.BOOKING_SERVICE_URL);
 
+router.get('/bookings/alerts', requireAuth, combinedRateLimit(), bookingServiceProxy);
+router.put('/bookings/alerts/:id/read', requireAuth, combinedRateLimit(), bookingServiceProxy);
 router.get('/bookings/pnr/:pnr', requireAuth, combinedRateLimit(), bookingServiceProxy);
 router.get('/bookings/standby', requireAuth, combinedRateLimit(), bookingServiceProxy);
 router.post('/bookings/standby', requireAuth, endpointRateLimit(5, 60000), bookingServiceProxy);

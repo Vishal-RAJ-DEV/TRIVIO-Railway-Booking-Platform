@@ -98,6 +98,10 @@ model RouteStation {
 }
 
 model Schedule {
+  runningState  String?
+  delayMinutes  Int?
+  publicNote    String?
+  reportedAt    DateTime?
   id            String         @id @default(uuid())
   trainId       String
   departureDate DateTime       @db.Date // The date this train runs

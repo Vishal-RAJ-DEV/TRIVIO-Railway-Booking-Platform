@@ -204,6 +204,11 @@ test('local booking, duplicate submission, confirmation, cancellation and releas
           await Promise.all([standby.promote(), standby.promote()]);
           const [entry] = await standby.list(first);
           assert.equal(entry.status, 'OFFERED');
+          const alerts = require('../src/services/alert.service');
+          const inbox = await alerts.list(first, {});
+          assert.equal(inbox.unread, 1);
+          assert.equal(inbox.items[0].kind, 'SEAT_OFFER');
+          assert.equal(inbox.items[0].booking.id, entry.offer.id);
           assert.equal((await prisma.waitEntry.findUnique({ where: { id: entry.id } })).passenger, null);
           assert.ok(new Date(entry.offer.lockExpiresAt).getTime() > Date.now());
           assert.notEqual(entry.offer.pnr, issued.pnr);
@@ -213,6 +218,10 @@ test('local booking, duplicate submission, confirmation, cancellation and releas
           await standby.leave(second, secondId);
           assert.deepEqual(await standby.list(second), []);
           await service.cancelBooking(entry.offer.id, first);
+          const changed = await alerts.list(first, {});
+          assert.equal(changed.unread, 1);
+          assert.equal(changed.items[0].kind, 'CANCELLED');
+          assert.ok(changed.items[1].readAt);
           assert.deepEqual(await standby.list(first), []);
      }
      assert.equal((await getSeats()).find(s => s.seatId === seat.seatId).segmentStatus, 'AVAILABLE');

@@ -5,7 +5,18 @@ const { pageOf, searchFields } = require('../../../shared/utils/staff');
 const prisma = require('../config/prisma');
 const { BadRequestError } = require('../utils/error');
 
+const operations = require('../services/operations.service');
 router.use(internalAuth);
+
+router.get('/running/:id', asyncHandler(async (req, res) => {
+     res.json({ success: true, data: await operations.read(req.params.id) });
+}));
+router.post('/running/:id', asyncHandler(async (req, res) => {
+     res.json({ success: true, data: await operations.publish(req.params.id, req.body || {}) });
+}));
+router.post('/recurrence/:id', asyncHandler(async (req, res) => {
+     res.json({ success: true, data: await operations.preview(req.params.id, req.body || {}) });
+}));
 router.post('/actions', asyncHandler(async (req, res) => {
      const { actorId, role, action, target, reason } = req.body;
      const data = await prisma.staffAction.create({ data: { actorId, role, action, target, reason } });

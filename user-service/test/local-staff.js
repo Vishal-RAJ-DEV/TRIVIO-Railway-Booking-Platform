@@ -62,6 +62,17 @@ test('staff permissions, protected accounts, suspension, audit and service bound
      const ops = await create('OPERATIONS');
      const finance = await create('FINANCE');
      const target = await create('PASSENGER');
+     const savePath = 'users/user/travel-saves';
+     const search = { kind: 'SEARCH', from: 'ndls', to: 'MMCT', berth: 'LOWER', period: '0' };
+     const saved = (await target.request(savePath, 200, search)).data;
+     assert.equal(saved.details.from, 'NDLS');
+     assert.equal((await target.request(savePath, 200, search)).data.id, saved.id);
+     await target.request(savePath, 200, { ...search, kind: 'TRAIN', trainNumber: '99007' });
+     await target.request(savePath, 400, { ...search, to: 'NDLS' });
+     assert.equal((await target.request(savePath)).data.length, 2);
+     await support.request(savePath + '/' + saved.id, 404, undefined, 'DELETE');
+     await target.request(savePath + '/' + saved.id, 200, undefined, 'DELETE');
+
      const path = 'admins/users/' + target.id;
      await target.request('admins/access', 403);
      await target.request('admins/users', 403);
@@ -81,6 +92,14 @@ test('staff permissions, protected accounts, suspension, audit and service bound
                 status, "seatCount", "idempotencyKey", "updatedAt")
                VALUES ($1, $2, $3, $4, 'TEST', 'Local fixture', CURRENT_DATE, 'EXPIRED', 1, $1, NOW())`,
                [bookingId, target.id, randomUUID(), randomUUID()]);
+          await client.query('UPDATE bookings SET status=$1 WHERE id=$2', ['CANCELLED', bookingId]);
+          const alerts = (await target.request('bookings/alerts')).data;
+          assert.equal(alerts.unread, 1);
+          assert.equal(alerts.items[0].kind, 'CANCELLED');
+          const readPath = 'bookings/alerts/' + alerts.items[0].id + '/read';
+          await support.request(readPath, 404, {}, 'PUT');
+          await target.request(readPath, 200, {}, 'PUT');
+          assert.equal((await target.request('bookings/alerts?count=1')).data.unread, 0);
           const results = await support.request('admins/bookings?userId=' + target.id);
           assert.equal(results.data.items[0].id, bookingId);
           const { pnr } = results.data.items[0];
@@ -109,6 +128,35 @@ test('staff permissions, protected accounts, suspension, audit and service bound
      assert.ok(schedules.length > 0);
      const preview = (await ops.request('admins/schedules/' + schedules[0].id + '/impact')).data;
      assert.ok(Array.isArray(preview.impact));
+     const analytics = (await ops.request('admins/analytics')).data;
+     assert.equal(analytics.days.length, 7);
+     await support.request('admins/analytics', 403);
+     const adminUrl = dotenv.parse(readFileSync('../admin-service/.env')).DATABASE_URL;
+     assert.ok(['localhost', '127.0.0.1'].includes(new URL(adminUrl).hostname));
+     assert.equal(new URL(adminUrl).pathname, '/admin_service_database');
+     const scheduleDb = new (require('pg').Client)({ connectionString: adminUrl });
+     const fixture = randomUUID();
+     const train = schedules[0].trainId;
+     await scheduleDb.connect();
+     try {
+          await scheduleDb.query(`INSERT INTO schedules (id,"trainId","departureDate","updatedAt")
+               VALUES ($1,$2,'2099-06-01',NOW())`, [fixture, train]);
+          const day = { start: '2099-06-01', end: '2099-06-07', weekdays: [0,1,2,3,4,5,6] };
+          const dates = (await ops.request('admins/recurrence/' + train, 200, day)).data;
+          assert.equal(dates.length, 7);
+          assert.equal(dates[0].status, 'ACTIVE');
+          assert.equal(dates[1].status, 'NEW');
+          const update = { runningState: 'DELAYED', delayMinutes: 25, publicNote: 'Test report', reason };
+          await support.request('admins/running/' + fixture, 403, update);
+          await ops.request('admins/running/' + fixture, 400, { ...update, delayMinutes: -1 });
+          await ops.request('admins/running/' + fixture, 200, update);
+          const report = (await target.request('search/running/' + fixture)).data;
+          assert.equal(report.delayMinutes, 25);
+          assert.ok(report.reportedAt && !('reason' in report));
+     } finally {
+          try { await scheduleDb.query('DELETE FROM schedules WHERE id=$1', [fixture]); }
+          finally { await scheduleDb.end(); }
+     }
      await finance.request('admins/trains/train', 403);
      await finance.request('admins/summary');
      await ops.request('admins/schedules/schedule/' + randomUUID(), 409, { affected: -1, reason }, 'PUT');

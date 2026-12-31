@@ -54,6 +54,11 @@ router.get('/audit', staff('audit.read', ({ call, req }) =>
      call('ADMIN', '/staff/actions', { params: { search: req.query.search, outcome: req.query.outcome, page: req.query.page } })));
 
 const operations = 'railway.manage';
+router.get('/analytics', staff(operations, ({ call }) => call('BOOKING', '/staff/analytics')));
+router.post('/recurrence/:id', staff(operations, ({ call, target, req }) =>
+     call('ADMIN', '/staff/recurrence/' + target, { method: 'POST', data: req.body })));
+router.post('/running/:id', staff(operations, ({ call, target, req }) =>
+     call('ADMIN', '/staff/running/' + target, { method: 'POST', data: req.body }), 'PUBLISH_RUNNING_STATUS'));
 for (const [path, action] of [
      ['/stations/station', 'CREATE_STATION'], ['/trains/train', 'CREATE_TRAIN'],
      ['/trains/route', 'CREATE_ROUTE'], ['/schedules/schedule', 'CREATE_SCHEDULE'],

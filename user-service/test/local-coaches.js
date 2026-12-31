@@ -62,6 +62,24 @@ test('class choice survives login and reload, combined fare reaches passenger en
           const text = await page.locator('main').innerText();
           for (const expected of ['A1-1', 'B2-2', '3,100']) assert.ok(text.includes(expected), expected);
           await fits();
+          await page.goto('http://localhost:3000/search?from=NDLS&to=MMCT&date=' + departureDates().at(-1));
+          await button('Save search').click();
+          await page.getByText(/View saved trips/).waitFor();
+          const demo = page.getByRole('article').filter({ hasText: '99007' });
+          await demo.getByRole('button', { name: 'Favourite train' }).click();
+          await demo.getByText(/View saved trips/).click();
+          await page.reload();
+          await page.getByText('Favourite train 99007').waitFor();
+          await page.getByText('Saved search').waitFor();
+          await fits();
+          await page.getByRole('article').filter({ hasText: '99007' }).getByText('Check trains').click();
+          await page.getByText(/Show all trains/).waitFor();
+          await page.getByText(/View timetable/).click();
+          await page.getByText(/No staff report|Reported /).waitFor();
+          await fits();
+          await page.goto('http://localhost:3000/inbox');
+          await page.getByText(/Seat offers and booking updates/).waitFor();
+          await fits();
      } finally {
           await browser.close();
      }

@@ -12,6 +12,24 @@ router.use((req, res, next) => {
      next();
 });
 
+// Aggregate by booking creation day in India. Never include passenger or payment details.
+router.get('/analytics', asyncHandler(async (req, res) => {
+     const data = await prisma.$queryRaw`
+          WITH days AS (
+               SELECT (NOW() AT TIME ZONE 'Asia/Kolkata')::date - n AS day FROM generate_series(0,6) n
+          )
+          SELECT to_char(day, 'YYYY-MM-DD') AS date, COUNT(b.id)::int AS bookings,
+                 COUNT(*) FILTER (WHERE b.status='CONFIRMED')::int AS confirmed,
+                 COUNT(*) FILTER (WHERE b.status='CANCELLED')::int AS cancelled,
+                 COALESCE(SUM(b."seatCount") FILTER (WHERE b.status='CONFIRMED'),0)::int AS seats
+          FROM days LEFT JOIN bookings b ON b."createdAt" >= day - interval '330 minutes'
+               AND b."createdAt" < day + interval '1 day' - interval '330 minutes'
+          GROUP BY day ORDER BY day
+     `;
+     const waiting = await prisma.waitEntry.count({ where: { status: 'WAITING', boardingAt: { gt: new Date() } } });
+     res.json({ success: true, data: { days: data, waiting } });
+}));
+
 const fields = {
      id: true, pnr: true, userId: true, scheduleId: true, trainName: true, trainNumber: true, status: true,
      seatCount: true, totalAmount: true, createdAt: true, updatedAt: true, paymentOrderId: true,

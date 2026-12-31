@@ -33,7 +33,21 @@ enum SagaStepStatus {
   FAILED
 }
 
+model TravelAlert {
+  id        Int       @id @default(autoincrement())
+  bookingId String
+  booking   Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  userId    String
+  kind      String
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
+  @@unique([bookingId, kind])
+  @@index([userId, id])
+}
+
 model Booking {
+  alerts         TravelAlert[]
   pnr            String        @unique @default(dbgenerated("nextval('booking_pnr_seq'::regclass)::text"))
   id             String        @id @default(uuid())
   userId         String

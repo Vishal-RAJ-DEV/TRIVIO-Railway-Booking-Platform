@@ -4,6 +4,14 @@ const bookingService = require('../services/booking.service');
 
 const standby = require('../services/standby.service');
 
+const alerts = require('../services/alert.service');
+exports.alerts = asyncHandler(async (req, res) => {
+     res.set('Cache-Control', 'no-store').json({ success: true, data: await alerts.list(req.user.id, req.query) });
+});
+exports.markRead = asyncHandler(async (req, res) => {
+     res.json({ success: true, data: await alerts.markRead(req.user.id, req.params.id) });
+});
+
 exports.lookupPnr = asyncHandler(async (req, res) => {
      const data = await bookingService.getByPnr(req.params.pnr, req.user.id);
      res.json({ success: true, data });

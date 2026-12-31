@@ -1,0 +1,9 @@
+CREATE TABLE "TravelSave" (
+  id TEXT PRIMARY KEY,
+  "userId" TEXT NOT NULL REFERENCES "User"(id) ON DELETE CASCADE ON UPDATE CASCADE,
+  kind TEXT NOT NULL,
+  key TEXT NOT NULL,
+  details JSONB NOT NULL,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX "TravelSave_userId_kind_key_key" ON "TravelSave" ("userId",kind,key);

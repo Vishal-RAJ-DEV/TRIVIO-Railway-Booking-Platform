@@ -26,9 +26,22 @@ model User {
   AuthProviders      AuthProvider[]
   access             AccountAccess?
   passengers         SavedPassenger[]
+  travelSaves        TravelSave[]
   preferredBerth     String?
   language           String           @default("en")
   confirmationEmails Boolean          @default(true)
+}
+
+model TravelSave {
+  id        String   @id @default(uuid())
+  userId    String
+  kind      String
+  key       String
+  details   Json
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, key])
 }
 
 model AccountAccess {

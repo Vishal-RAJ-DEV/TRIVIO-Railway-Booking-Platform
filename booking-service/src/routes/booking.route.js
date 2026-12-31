@@ -1,7 +1,7 @@
 const express = require('express');
 const { getUserContext } = require('../middlewares/getUserContext.middleware');
 const {
-     lookupPnr, joinStandby, leaveStandby, listStandby,
+     alerts, markRead, lookupPnr, joinStandby, leaveStandby, listStandby,
      getJourney,
      createBooking,
      getBooking,
@@ -13,6 +13,8 @@ const {
 const router = express.Router();
 
 // All booking routes require authentication (user context from gateway)
+router.get('/alerts', getUserContext, alerts);
+router.put('/alerts/:id/read', getUserContext, markRead);
 router.get('/pnr/:pnr', getUserContext, lookupPnr);
 router.get('/standby', getUserContext, listStandby);
 router.post('/standby', getUserContext, joinStandby);
