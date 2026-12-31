@@ -1,5 +1,6 @@
 import { seatLabel } from '../utils/coaches';
 import { Link } from 'react-router-dom';
+import RunningStatus from '../components/booking/RunningStatus';
 import JourneyTimes from '../components/booking/JourneyTimes';
 import PaymentButton from '../components/booking/PaymentButton';
 import { useState } from 'react';
@@ -66,6 +67,7 @@ export default function BookingDetailPage() {
       </div>
 
       <JourneyTimes journey={booking.journey} />
+      <RunningStatus scheduleId={booking.scheduleId} />
       <div className="flex flex-wrap gap-3 mb-4">
         {booking.status === 'CONFIRMED' && <Link className="btn-primary" to={'/bookings/' + booking.id + '/ticket'}>View ticket</Link>}
         {booking.receipt && <Link className="btn-secondary" to={'/bookings/' + booking.id + '/receipt'}>View receipt</Link>}

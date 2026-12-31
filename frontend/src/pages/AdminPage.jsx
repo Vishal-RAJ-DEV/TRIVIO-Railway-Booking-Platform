@@ -1,4 +1,5 @@
 import { Link, NavLink, useOutletContext, useParams } from 'react-router-dom';
+import { Activity } from '../components/admin/Operations';
 import StationManager from '../components/admin/StationManager';
 import TrainManager from '../components/admin/TrainManager';
 import RouteManager from '../components/admin/RouteManager';
@@ -22,6 +23,7 @@ function Overview({ can }) {
   const pending = useRecord(can('bookings.read') && 'bookings', { status: 'PAYMENT_PENDING' });
   return <>
     {can('payments.read') && <PaymentSummary />}
+    {can('railway.manage') && <Activity />}
     <div className="grid sm:grid-cols-2 gap-4">
       {can('railway.manage') && <section className="card">
         <h2 className="font-bold">Departures today · IST</h2>

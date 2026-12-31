@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "test:browser": "vite build && node test/accessibility.mjs",
-    "test": "node --test test/checkout.test.mjs && vitest run test/standby.test.jsx test/coaches.test.jsx test/accessibility.test.jsx test/journey.test.jsx test/search.test.jsx test/google.test.jsx test/razorpay.test.js test/account.test.jsx test/staff.test.jsx --testTimeout=15000 --maxWorkers=1 --minWorkers=1",
+    "test": "node --test test/checkout.test.mjs && vitest run test/travel.test.jsx test/standby.test.jsx test/coaches.test.jsx test/accessibility.test.jsx test/journey.test.jsx test/search.test.jsx test/google.test.jsx test/razorpay.test.js test/account.test.jsx test/staff.test.jsx --testTimeout=15000 --maxWorkers=1 --minWorkers=1",
     "build": "vite build",
     "preview": "vite preview"
   },

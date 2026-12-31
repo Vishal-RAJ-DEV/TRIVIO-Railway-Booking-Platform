@@ -1,3 +1,4 @@
+import TravelHub from '../pages/TravelHub';
 import AccountPage from '../pages/AccountPage';
 import ForgotPasswordPage from '../pages/ForgotPasswordPage';
 import TravelDocumentPage from '../pages/TravelDocumentPage';
@@ -27,6 +28,8 @@ export default function AppRouter() {
         <Route path="/search" element={<SearchPage />} />
 
         <Route element={<ProtectedRoute />}>
+          <Route path="/inbox" element={<TravelHub />} />
+          <Route path="/saved" element={<TravelHub saved />} />
           <Route path="/seats/:scheduleId" element={<SeatSelectionPage />} />
           <Route path="/account/:section?" element={<AccountPage />} />
           <Route path="/bookings/:bookingId/ticket" element={<TravelDocumentPage />} />

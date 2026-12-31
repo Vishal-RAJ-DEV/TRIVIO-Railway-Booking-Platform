@@ -13,6 +13,7 @@ import { useAuthStore } from '../src/store/auth.store';
 import { authApi } from '../src/api/auth.api';
 import { inventoryApi } from '../src/api/inventory.api';
 import { bookingApi } from '../src/api/booking.api';
+import { travelApi } from '../src/api/travel.api';
 import { accountApi } from '../src/api/account.api';
 import * as checkout from '../src/utils/razorpay';
 
@@ -55,6 +56,7 @@ function mount(path) {
 
 it('keeps a guest segment through login and reload, reviews edits, retries and resumes one order', async () => {
   useAuthStore.getState().logout();
+  vi.spyOn(travelApi, 'running').mockImplementation(async id => ({ id, status: 'ACTIVE' }));
   vi.spyOn(accountApi, 'passengers').mockResolvedValue([{ id: 'saved', name: 'Initial', age: 32, gender: 'OTHER' }]);
   vi.spyOn(authApi, 'login').mockResolvedValue({ loggedInUser: { id: 'demo' } });
   vi.spyOn(bookingApi, 'journey').mockResolvedValue(journey);

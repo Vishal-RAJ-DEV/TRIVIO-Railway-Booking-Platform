@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { travelApi } from '../src/api/travel.api';
 import { it, afterEach, expect, vi } from 'vitest';
 import { screen, render, cleanup, fireEvent, configure } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
@@ -38,6 +39,7 @@ function mount() {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); useBookingStore.getState().reset(); });
 
 it('restores a copied search, date and sort with Back and shows the overnight route', async () => {
+  vi.spyOn(travelApi, 'running').mockImplementation(async id => ({ id, status: 'ACTIVE' }));
   vi.spyOn(searchApi, 'departures').mockImplementation(async query => ({
     data: { days, trains: query.date === date ? [trip, second] : [] },
   }));

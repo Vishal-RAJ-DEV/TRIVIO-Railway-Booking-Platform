@@ -1,3 +1,4 @@
+import SaveTravel from './SaveTravel';
 import { classNames } from '../../utils/coaches';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store';
@@ -23,6 +24,7 @@ export default function TrainCard({ train, detail = false }) {
     <div className="flex flex-wrap justify-between gap-3 items-center">
       <div><p className="eyebrow">Train {train.trainNumber} · {formatDate(date)}</p>
         <h2 className="train-name mt-1">{train.trainName}</h2></div>
+      <SaveTravel details={{ kind: 'TRAIN', from: from.code, to: to.code, trainNumber: train.trainNumber }} />
       {!detail && <Link className="underline font-bold text-sm" state={{ results: location.search }} to={'/trains/' + train.trainId + '?' + query}>View timetable →</Link>}
     </div>
     <div className="train-route-times">

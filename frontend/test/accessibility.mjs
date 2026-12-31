@@ -20,6 +20,8 @@ const fixtures = {
   '/api/users/user/profile': { data: { id: 'sample', firstName: 'Test', lastName: 'User' } },
   '/api/admins/access': staff,
   '/api/admins/bookings': { data: { items: [], total: 0, totalPages: 0 } },
+  '/api/bookings/alerts': { data: { unread: 0, items: [] } },
+  '/api/users/user/travel-saves': { data: [] },
   '/api/bookings/standby': { data: [] },
   '/api/bookings/bookings': { data: { bookings: [], pagination: { totalPages: 0 } } },
   ['/api/bookings/bookings/' + id]: { data: booking },
@@ -72,7 +74,7 @@ try {
   }
 
   for (const width of [640, 320]) {
-    for (const path of ['/', '/search', '/account/profile', '/forgot-password', '/bookings', '/admin', '/bookings/' + id]) await check(path, width);
+    for (const path of ['/', '/search', '/account/profile', '/forgot-password', '/inbox', '/saved', '/bookings', '/admin', '/bookings/' + id]) await check(path, width);
   }
   const key = name => page.keyboard.press(name);
   const focused = locator => locator.evaluate(el => document.activeElement === el);

@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import SearchForm from '../components/search/SearchForm';
 import TrainCard from '../components/search/TrainCard';
+import SaveTravel from '../components/search/SaveTravel';
 import { useDepartures } from '../hooks/useDepartures';
 import { formatCurrency, formatSeatType } from '../utils/format';
 import { SEAT_TYPES } from '../utils/constants';
@@ -23,6 +24,7 @@ function Results({ data, params, onChange, retry }) {
   const { date, sort, berth, period, available } = Object.fromEntries(params);
   const rank = Object.hasOwn(sorts, sort) ? sorts[sort][1] : sorts.departure[1];
   const trains = data.trains.filter(train =>
+    (!params.get('trainNumber') || train.trainNumber === params.get('trainNumber')) &&
     (!available || train.available > 0) &&
     (!period || Math.floor(Number(train.from.departure.slice(0, 2)) / 6) === Number(period)) &&
     (!berth || train.berths.some(row => row.seatType === berth && row.available > 0))
@@ -36,6 +38,12 @@ function Results({ data, params, onChange, retry }) {
         {day.minFare != null && <span>From {formatCurrency(day.minFare)}</span>}
       </button>)}
     </nav>
+    <div className="flex flex-wrap items-center gap-4">
+      <SaveTravel details={{ kind: 'SEARCH', from: params.get('from'), to: params.get('to'), sort, berth, period, available }} />
+      {params.get('trainNumber') && <button className="underline text-sm" onClick={() => onChange({ trainNumber: '' })}>
+        Train {params.get('trainNumber')} · Show all trains
+      </button>}
+    </div>
     <div className="trip-controls">
       <label>Sort by<select value={sort || 'departure'} onChange={e => onChange({ sort: e.target.value })}>
         {Object.entries(sorts).map(([key, [title]]) => <option key={key} value={key}>{title}</option>)}
@@ -49,7 +57,7 @@ function Results({ data, params, onChange, retry }) {
         {SEAT_TYPES.map(type => <option key={type} value={type}>{formatSeatType(type)}</option>)}
       </select></label>
       <label><input type="checkbox" checked={!!available} onChange={e => onChange({ available: e.target.checked ? '1' : '' })} /> Seats available</label>
-      <button className="underline" onClick={() => onChange({ berth: '', period: '', available: '', sort: '' })}>Reset</button>
+      <button className="underline" onClick={() => onChange({ trainNumber: '', berth: '', period: '', available: '', sort: '' })}>Reset</button>
     </div>
     {data.days.some(day => day.available == null) && <p role="alert">Some seat counts are unavailable. <button className="underline" onClick={retry}>Retry availability</button></p>}
     <p role="status" className="font-semibold">{!data.trains.length ? 'No upcoming service for this route and date. Try another day.'

@@ -1,4 +1,5 @@
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import RunningStatus from '../components/booking/RunningStatus';
 import TrainCard from '../components/search/TrainCard';
 import { useDepartures } from '../hooks/useDepartures';
 import { formatDate } from '../utils/format';
@@ -14,6 +15,7 @@ export default function TrainDetailPage() {
   return <div className="page-container py-10 space-y-5">
     <Link className="underline" to={state?.results ? '/search' + state.results : '/search?' + new URLSearchParams({ from, to, date })}>← All departures</Link>
     <h1 className="section-heading">Train timetable</h1>
+    <RunningStatus scheduleId={schedule} />
     {loading ? <p role="status">Checking service…</p> : error ? <p role="alert">{error} <button className="underline" onClick={retry}>Retry</button></p>
       : !train ? <p>This departure is no longer available. Choose another service.</p>
       : <>
