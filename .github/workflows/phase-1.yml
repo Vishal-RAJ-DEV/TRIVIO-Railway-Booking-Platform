@@ -28,6 +28,11 @@ jobs:
       - name: Install locked backend dependencies
         run: |
           for folder in *-service api-gateway; do npm --prefix "$folder" ci; done
+      - name: Generate service clients before importing application code
+        run: |
+          for service in admin inventory booking payment user; do
+            (cd "$service-service" && node node_modules/prisma/build/index.js generate)
+          done
       - name: Deploy all migration histories to temporary databases
         env:
           TEST_POSTGRES_URL: postgresql://postgres:ci_only@127.0.0.1:5432/postgres
