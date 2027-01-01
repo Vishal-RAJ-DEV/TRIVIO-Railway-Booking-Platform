@@ -20,9 +20,9 @@ function check(read, integrations) {
           requireValue(service, 'PORT', String(port));
           if (service === 'api-gateway') continue;
           requireValue(service, 'KAFKA_BROKER', 'localhost:9093');
-          if (service !== 'search-service') {
+          if (!['search-service', 'notification-service'].includes(service)) {
                requireValue(service, 'INTERNAL_SERVICE_KEY', env['user-service'].INTERNAL_SERVICE_KEY);
-               if (service !== 'notification-service') requireValue(service, 'DATABASE_URL');
+               requireValue(service, 'DATABASE_URL');
           }
           const key = service.split('-')[0].toUpperCase() + '_SERVICE_URL';
           for (const caller of ['api-gateway', 'booking-service', 'search-service']) {

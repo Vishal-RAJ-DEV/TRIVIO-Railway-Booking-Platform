@@ -16,6 +16,7 @@ test('configuration diagnostics identify mismatches without printing credentials
           'frontend/VITE_GOOGLE_CLIENT_ID', 'payment-service/RAZORPAY_KEY_ID', 'search-service/ES_RECREATE_INDICES']) {
           assert.ok(errors.includes(field));
      }
+     assert.ok(!errors.includes('notification-service/INTERNAL_SERVICE_KEY'));
      assert.doesNotMatch(errors.join(','), /gateway-value|other-value|rzp_live_example/);
      assert.ok(!check(read, false).includes('frontend/VITE_GOOGLE_CLIENT_ID'));
 });
