@@ -1,6 +1,6 @@
 # Railway Booking Platform - Microservices Architecture
 
-> A production-grade microservices-based railway booking system backend, built for learning and demonstrating enterprise architecture patterns.
+> TRIVIO is a railway booking platform for local development and demonstration. See the [release guide](RELEASE.md) for setup, verification and production requirements.
 
 
 ---
@@ -168,11 +168,11 @@ A single quick-glance table of every port the project uses.
 
 | Tool | Version | Download |
 |---|---|---|
-| Node.js | >= 18.0.0 | [nodejs.org](https://nodejs.org/) |
+| Node.js | 22.21.0 (tested) | [nodejs.org](https://nodejs.org/) |
 | npm | >= 9.0.0 | (bundled with Node.js) |
 | Docker | >= 20.0.0 | [docker.com](https://www.docker.com/) |
 | Docker Compose | >= 2.0.0 | (bundled with Docker Desktop) |
-| Git | >= 2.30.0 | [git-scm.com](https://git-scm.com/) |
+| Git | 2.47.1 (tested) | [git-scm.com](https://git-scm.com/) |
 
 ```bash
 node --version
@@ -185,82 +185,22 @@ docker compose version
 
 ### Installation
 
-#### 1. Clone the repository
-```bash
-git clone <your-repository-url>
-cd <project-directory>
-```
-
-#### 2. Start the infrastructure stack
-```bash
-docker-compose up -d
-docker ps
-```
-
-This starts **all** infrastructure containers: PostgreSQL, pgAdmin, Redis Stack, Zookeeper, Kafka, Kafka UI, Elasticsearch and Kibana. See the [Port Reference](#-port-reference) for access URLs.
-
-#### 3. Install and configure each service
-For every backend service (`user-service`, `admin-service`, `booking-service`, `payment-service`, `inventory-service`, `search-service`, `notification-service`, `api-gateway`):
-
-```bash
-cd <service-name>
-npm install
-cp .env.example .env       # then fill in real secrets
-```
-
-For the **5 services with Prisma** (`user-service`, `admin-service`, `booking-service`, `payment-service`, `inventory-service`), also run migrations:
-
-```bash
-npx prisma migrate dev --name init
-npx prisma generate
-```
-
-#### 4. Install the frontend
-```bash
-cd frontend
-npm install
-cp .env.example .env
-```
-
----
+Use the [release guide](RELEASE.md) for locked installation, database migrations and local configuration. The paired source package includes the current frontend. When working from the backend branch, use the matching UI worktree.
 
 ### Running the Application
 
-Open one terminal per service. The recommended startup order respects Kafka consumer dependencies:
+From the combined source root on Windows, after configuration and migration, run the following in PowerShell.
 
-```bash
-# 1. Infrastructure
-docker-compose up -d
-
-# 2. Admin service (publishes station/train/route/schedule events)
-cd admin-service && npm run dev
-
-# 3. Inventory service (consumes admin.schedule-* events)
-cd inventory-service && npm run dev
-
-# 4. Search service (consumes admin.* and inventory.* events)
-cd search-service && npm run dev
-
-# 5. User service
-cd user-service && npm run dev
-
-# 6. Payment service
-cd payment-service && npm run dev
-
-# 7. Booking service (consumes payment.* and admin.schedule-cancelled)
-cd booking-service && npm run dev
-
-# 8. Notification service (consumes booking.* and notification.* events)
-cd notification-service && npm run dev
-
-# 9. API Gateway
-cd api-gateway && npm run dev
-
-# 10. Frontend
-cd frontend && npm run dev
+```powershell
+docker compose up -d
+node scripts/check-env.js frontend --integrations
+.\scripts\start-local.ps1
+# Once consumers are ready, populate upcoming departures.
+npm --prefix admin-service run seed
+node scripts/smoke-local.js
 ```
 
-Frontend will be available at **http://localhost:3000** and proxies API calls to the gateway at **http://localhost:4000**.
+Open [TRIVIO](http://localhost:3000). The frontend proxies API requests to the gateway on port 4000.
 
 ---
 
@@ -428,7 +368,7 @@ React 18 + Vite 6 + Tailwind. Auth state via Zustand, forms via React Hook Form,
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev      # → http://localhost:3000
 npm run build
 npm run preview

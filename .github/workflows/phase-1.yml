@@ -1,4 +1,4 @@
-name: Railway seed checks
+name: TRIVIO release checks
 
 on: [push, pull_request]
 
@@ -6,8 +6,18 @@ permissions:
   contents: read
 
 jobs:
-  railway:
+  backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: ci_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,17 +25,31 @@ jobs:
           node-version: '22.21.0'
       - name: Check backend syntax
         run: git ls-files -z '*-service/*.js' 'api-gateway/*.js' 'shared/*.js' 'scripts/*.js' | xargs -0 -n 1 node --check
-      - name: Check request logging, station cache and event recovery
-        run: node --test scripts/reliability.test.js
-      - name: Verify railway data
-        run: npm --prefix admin-service test
-      - name: Check journey and payment transitions
+      - name: Install locked backend dependencies
         run: |
-          npm --prefix payment-service ci --ignore-scripts
-          node --test booking-service/test/journey.test.js payment-service/test/payment.test.js
-      - name: Verify migration files are included
+          for folder in *-service api-gateway; do npm --prefix "$folder" ci; done
+      - name: Deploy all migration histories to temporary databases
+        env:
+          TEST_POSTGRES_URL: postgresql://postgres:ci_only@127.0.0.1:5432/postgres
+        run: node scripts/verify-migrations.js
+      - name: Run backend unit suites
+        run: node --test scripts/*.test.js *-service/test/*.test.js
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.21.0'
+      - name: Run paired UI tests, build and Chrome accessibility checks
         run: |
-          for service in admin booking inventory payment user; do
-            test -s "$service-service/prisma/migrations/migration_lock.toml"
-            find "$service-service/prisma/migrations" -name migration.sql -size +0c | grep .
-          done
+          if test -f frontend/test/checkout-browser.mjs; then
+            npm --prefix frontend ci
+            npm --prefix frontend test
+            npm --prefix frontend run test:browser
+          else
+            echo "::notice::Backend-only checkout. Pair with the TRIVIO UI branch for release verification."
+            npm --prefix frontend ci
+            npm --prefix frontend run build
+          fi
