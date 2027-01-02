@@ -65,6 +65,11 @@ test('authorization, capture, broker retry, duplicate callback and refunds', asy
      assert.equal((await verify()).status, 'AUTHORIZED');
      assert.equal((await api.getPaymentOrder('p1')).status, 'AUTHORIZED');
      assert.equal(send.mock.callCount(), 0);
+     for (const invalid of [{ amount: 1 }, { currency: 'USD' }, { status: 'captured' }]) {
+          const mismatch = { ...entity, status: 'failed', ...invalid };
+          await assert.rejects(webhook('payment.failed', { payment: { entity: mismatch } }), /match order/);
+          assert.equal(order.status, 'CREATED');
+     }
      entity.status = 'captured';
      entity.amount = 1;
      await assert.rejects(verify(), /match order/);
@@ -85,6 +90,9 @@ test('authorization, capture, broker retry, duplicate callback and refunds', asy
      refund.status = 'INITIATED';
      assert.equal((await webhook('refund.processed', payload)).status, 'COMPLETED');
      assert.equal(order.status, 'REFUNDED');
+     await webhook('payment.captured', { payment: { entity } });
+     assert.equal(order.status, 'REFUNDED');
+     assert.equal(events.filter(row => row.action === 'EVENT_SENT').length, 1);
 
      const { reconcileOrder } = require('../src/services/reconciliation');
      const gateway = {

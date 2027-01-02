@@ -104,6 +104,11 @@ const handleWebhook = async (rawBody, signature) => {
      await prisma.paymentAuditLog.create({
           data: { paymentOrderId: order.id, action: 'WEBHOOK_' + event, gatewayResponse: payload },
      });
+     if (['payment.captured', 'payment.authorized', 'payment.failed'].includes(event) &&
+          (event !== 'payment.' + entity.status || entity.amount !== Math.round(order.amount * 100) ||
+               entity.currency !== order.currency)) {
+          throw new ConflictError('Provider payment does not match order');
+     }
      if (event === 'payment.captured' || event === 'payment.authorized') {
           return applyPayment(order, entity);
      }
@@ -134,7 +139,8 @@ const applyPayment = async (order, entity) => {
      const changed = await recordOutcome(order, 'CAPTURED', entity.id);
      if (!changed) {
           const latest = await prisma.paymentOrder.findUnique({ where: { id: order.id } });
-          if (latest.status !== 'CAPTURED' || latest.gatewayPaymentId !== entity.id) {
+          if (!['CAPTURED', 'REFUND_INITIATED', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(latest.status) ||
+               latest.gatewayPaymentId !== entity.id) {
                throw new ConflictError('Payment requires reconciliation');
           }
      }
@@ -191,6 +197,32 @@ const verifyAndCapturePayment = async (paymentOrderId, gatewayPaymentId, gateway
      return applyPayment(order, rawResponse);
 };
 
+// The provider response and a reconciliation poll can race. Serialize both with
+// webhook completion so a late response cannot reopen a terminal refund.
+const linkRefund = async (claim, gatewayRefundId, recovered = false) => {
+     if (!gatewayRefundId) throw new ConflictError('Missing refund identifier');
+     return prisma.$transaction(async tx => {
+          const paymentOrderId = claim.paymentOrderId;
+          await tx.$queryRaw`SELECT id FROM payment_orders WHERE id = ${paymentOrderId} FOR UPDATE`;
+          const current = await tx.refund.findUnique({ where: { id: claim.id } });
+          if (!current || current.paymentOrderId !== paymentOrderId) throw new NotFoundError('Refund not found');
+          if (current.gatewayRefundId === gatewayRefundId) return current;
+          if (current.gatewayRefundId || current.status !== 'PROCESSING') {
+               throw new ConflictError('Refund identifier mismatch');
+          }
+          const refund = await tx.refund.update({
+               where: { id: claim.id }, data: { gatewayRefundId, status: 'INITIATED' },
+          });
+          await tx.paymentOrder.update({ where: { id: paymentOrderId },
+               data: { status: 'REFUND_INITIATED', version: { increment: 1 } } });
+          await tx.paymentAuditLog.create({ data: {
+               paymentOrderId, action: recovered ? 'REFUND_RECOVERED' : 'REFUND_INITIATED',
+               metadata: { refundId: claim.id, amount: current.amount, reason: current.reason, gatewayRefundId },
+          } });
+          return refund;
+     });
+};
+
 const initiateRefund = async (paymentOrderId, amount, reason, idempotencyKey) => {
      if (!paymentOrderId || !amount || !idempotencyKey) {
           throw new BadRequestError('paymentOrderId, amount, and idempotencyKey are required');
@@ -230,26 +262,12 @@ const initiateRefund = async (paymentOrderId, amount, reason, idempotencyKey) =>
                gatewayResult = await getGateway().initiateRefund(paymentOrder.gatewayPaymentId, amount, idempotencyKey);
           } catch (error) {
                // A timeout may have succeeded remotely. Only release an explicitly rejected reservation.
-               if (error.code === 'REFUND_REJECTED') await prisma.refund.delete({ where: { id: claim.id } });
+               if (error.code === 'REFUND_REJECTED') await prisma.refund.deleteMany({
+                    where: { id: claim.id, gatewayRefundId: null, status: 'PROCESSING' },
+               });
                throw error;
           }
-          const refund = await prisma.$transaction(async tx => {
-               await tx.paymentOrder.update({ where: { id: paymentOrderId },
-                    data: { status: 'REFUND_INITIATED', version: { increment: 1 } } });
-               return tx.refund.update({ where: { id: claim.id },
-                    data: { status: 'INITIATED', gatewayRefundId: gatewayResult.gatewayRefundId } });
-          });
-
-          // Audit log
-          await prisma.paymentAuditLog.create({
-               data: {
-                    paymentOrderId: paymentOrder.id,
-                    action: 'REFUND_INITIATED',
-                    gatewayResponse: gatewayResult.rawResponse,
-                    metadata: { refundId: refund.id, amount, reason },
-               },
-          });
-
+          const refund = await linkRefund(claim, gatewayResult.gatewayRefundId);
           logger.info(`Refund initiated: ${refund.id}`, {
                paymentOrderId: paymentOrder.id,
                amount,
@@ -291,6 +309,7 @@ const getPaymentOrder = async (paymentOrderId) => {
 module.exports = {
      applyPayment,
      handleRefund,
+     linkRefund,
      createPaymentOrder,
      handleWebhook,
      verifyAndCapturePayment,

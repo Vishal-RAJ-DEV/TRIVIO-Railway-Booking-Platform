@@ -31,6 +31,11 @@ async function verify(service, url) {
                } finally {
                     await client.end();
                }
+               if (service === 'payment' && process.argv.includes('--payment-tests')) {
+                    execFileSync(process.execPath, ['--test', 'test/local-partial.js', 'test/local-retry.js'], {
+                         cwd, env: { ...env, NODE_ENV: 'development' }, stdio: 'inherit', timeout: 120000,
+                    });
+               }
           } finally {
                await admin.query('DROP DATABASE "' + name + '" WITH (FORCE)');
           }

@@ -2,10 +2,12 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const { createHmac } = require('node:crypto');
-const { path, secret } = require('./check-webhook');
-const relay = require('./webhook-relay');
+const { path, testSecret } = require('./check-webhook');
+const { createRelay } = require('./webhook-relay');
 
 test('Test Mode relay forwards only signed JSON at the exact webhook path', async t => {
+     const secret = testSecret();
+     const relay = createRelay();
      relay.listen(0, '127.0.0.1');
      await once(relay, 'listening');
      t.after(() => relay.close());

@@ -21,6 +21,10 @@ const password = randomUUID();
 const key = 'rzp_test_' + run;
 const secret = randomUUID();
 const webhookSecret = randomUUID();
+const { path: webhookPath, check } = require('./check-webhook');
+const { createRelay } = require('./webhook-relay');
+const relaySettings = { RAZORPAY_KEY_ID: key, RAZORPAY_WEBHOOK_SECRET: webhookSecret };
+let relayUrl;
 const config = {};
 const cleanup = [];
 const children = [];
@@ -119,7 +123,8 @@ async function webhook(event, entity) {
      const body = JSON.stringify({ event, payload: { [type]: { entity } } });
      const signature = sign(body, webhookSecret);
      for (let delivery = 0; delivery < 2; delivery++) {
-          const response = await fetch('http://localhost:4000/api/payments/webhooks/razorpay', {
+          const response = await fetch(relayUrl, {
+               redirect: 'error', signal: AbortSignal.timeout(10000),
                method: 'POST', body, headers: { 'content-type': 'application/json', 'x-razorpay-signature': signature },
           });
           assert.equal(response.status, 200, event);
@@ -231,6 +236,16 @@ async function main() {
      }, 180000)));
      const log = resolve(root, 'logs', run + '-notification-service.log');
      await waitFor('notification consumer', () => fs.readFileSync(log, 'utf8').includes('Service is ready to process notifications'));
+     await check(relaySettings);
+     const relay = createRelay(relaySettings);
+     relay.listen(0, '127.0.0.1');
+     await once(relay, 'listening');
+     cleanup.push(() => new Promise(resolve => relay.close(resolve)));
+     relayUrl = 'http://127.0.0.1:' + relay.address().port + webhookPath;
+     const rejected = await fetch(relayUrl, {
+          method: 'POST', body: '{}', headers: { 'content-type': 'application/json', 'x-razorpay-signature': sign('changed', webhookSecret) },
+     });
+     assert.equal(rejected.status, 403);
      for (const success of [true, false]) {
           await runJourney({
                success, email, password, key, date: departureDates()[5], verifyOutcome, refund, inventory,

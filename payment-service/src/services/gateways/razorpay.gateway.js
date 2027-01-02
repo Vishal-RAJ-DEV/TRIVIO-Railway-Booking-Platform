@@ -4,6 +4,10 @@ const BaseGateway = require('./base.gateway');
 const logger = require('../../config/logger');
 const { BadRequestError } = require('../../utils/error');
 
+function refundReceipt(key) {
+     return crypto.createHash('sha256').update(key).digest('hex').slice(0, 40);
+}
+
 function verifySignature(secret, body, signature) {
      if (!secret || typeof signature !== 'string' || !/^[a-f0-9]{64}$/i.test(signature)) return false;
      if (!Buffer.isBuffer(body) && typeof body !== 'string') return false;
@@ -69,6 +73,30 @@ class RazorpayGateway extends BaseGateway {
           return this.client.payments.fetchMultipleRefund(paymentId);
      }
 
+     // A create timeout can leave a local reservation without a provider ID.
+     // Never infer the refund by amount alone or issue another refund here.
+     async findRefundByReceipt(paymentId, key, amount, currency) {
+          const receipt = refundReceipt(key);
+          const count = 100;
+          let match;
+          for (let skip = 0; skip < 1000; skip += count) {
+               const page = await this.client.payments.fetchMultipleRefund(paymentId, { count, skip });
+               if (!Array.isArray(page?.items) || page.count !== page.items.length || page.count > count) {
+                    throw new Error('Incomplete refund history');
+               }
+               for (const row of page.items) {
+                    if (row.receipt !== receipt) continue;
+                    if (match || !row.id || row.payment_id !== paymentId || row.currency !== currency ||
+                         row.amount !== Math.round(amount * 100) || !['pending', 'processed', 'failed'].includes(row.status)) {
+                         throw new Error('Refund receipt requires review');
+                    }
+                    match = row;
+               }
+               if (page.count < count) return match;
+          }
+          throw new Error('Refund history exceeds automatic review limit');
+     }
+
      async fetchPayment(paymentId) {
           const payment = await this.client.payments.fetch(paymentId);
 
@@ -82,7 +110,7 @@ class RazorpayGateway extends BaseGateway {
 
      async initiateRefund(paymentId, amount, idempotencyKey) {
           const amountInPaise = Math.round(amount * 100);
-          const receipt = crypto.createHash('sha256').update(idempotencyKey).digest('hex').slice(0, 40);
+          const receipt = refundReceipt(idempotencyKey);
 
           let refund;
           try {

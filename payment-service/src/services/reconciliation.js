@@ -1,15 +1,24 @@
 const prisma = require('../config/prisma');
 const logger = require('../config/logger');
 const { getGateway } = require('./gateways/gateway.factory');
-const { applyPayment, handleRefund } = require('./payment.service');
+const { applyPayment, handleRefund, linkRefund } = require('./payment.service');
 
 // Query the provider only. Never create a charge or issue a second refund on a timeout.
 async function reconcileOrder(order, gateway) {
-     if (order.status === 'REFUND_INITIATED') {
-          for (const refund of order.refunds) {
-               if (!refund.gatewayRefundId || !['INITIATED', 'PROCESSING'].includes(refund.status)) continue;
-               const { rawResponse } = await gateway.fetchRefund(order.gatewayPaymentId, refund.gatewayRefundId);
-               if (rawResponse.id !== refund.gatewayRefundId) throw new Error('Refund identifier mismatch');
+     if (['REFUND_INITIATED', 'CAPTURED', 'PARTIALLY_REFUNDED'].includes(order.status)) {
+          for (const refund of order.refunds || []) {
+               if (!['INITIATED', 'PROCESSING'].includes(refund.status)) continue;
+               let rawResponse;
+               if (!refund.gatewayRefundId) {
+                    if (refund.status !== 'PROCESSING' || Date.now() - refund.createdAt.getTime() < 60000) continue;
+                    rawResponse = await gateway.findRefundByReceipt(order.gatewayPaymentId, refund.idempotencyKey,
+                         refund.amount, order.currency);
+                    if (!rawResponse) continue;
+                    await linkRefund(refund, rawResponse.id, true);
+               } else {
+                    ({ rawResponse } = await gateway.fetchRefund(order.gatewayPaymentId, refund.gatewayRefundId));
+                    if (rawResponse.id !== refund.gatewayRefundId) throw new Error('Refund identifier mismatch');
+               }
                if (['processed', 'failed'].includes(rawResponse.status)) {
                     await handleRefund('refund.' + rawResponse.status, rawResponse);
                }
@@ -44,6 +53,10 @@ async function reconcilePayments() {
                     updatedAt: { lt: new Date(Date.now() - 60000) },
                     OR: [
                          { status: 'REFUND_INITIATED' },
+                         {
+                              status: { in: ['CAPTURED', 'PARTIALLY_REFUNDED'] },
+                              refunds: { some: { status: 'PROCESSING', gatewayRefundId: null } },
+                         },
                          { status: { in: ['CREATED', 'FAILED'] }, createdAt: { gte: new Date(Date.now() - 7 * 86400000) } },
                     ],
                     ...(cursor ? { id: { gt: cursor } } : {}),

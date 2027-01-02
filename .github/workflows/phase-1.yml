@@ -33,10 +33,10 @@ jobs:
           for service in admin inventory booking payment user; do
             (cd "$service-service" && node node_modules/prisma/build/index.js generate)
           done
-      - name: Deploy all migration histories to temporary databases
+      - name: Check migrations and refund recovery on temporary databases
         env:
           TEST_POSTGRES_URL: postgresql://postgres:ci_only@127.0.0.1:5432/postgres
-        run: node scripts/verify-migrations.js
+        run: node scripts/verify-migrations.js --payment-tests
       - name: Run backend unit suites
         run: node --test scripts/*.test.js *-service/test/*.test.js
 

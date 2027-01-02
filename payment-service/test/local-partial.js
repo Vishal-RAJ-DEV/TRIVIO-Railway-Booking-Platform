@@ -41,8 +41,25 @@ test('reserve partial refunds concurrently and reconcile outcomes without real p
      await assert.rejects(request(40.10, keys[2]), /timeout/);
      await assert.rejects(request(40.10, keys[2]), /reconciliation/);
      assert.equal(gateway.initiateRefund.mock.callCount(), 2);
-     // Simulate the provider reconciliation step for the uncertain reservation.
-     const pending = await db.refund.update({ where: { idempotencyKey: keys[2] }, data: { gatewayRefundId: randomUUID() } });
-     await event(pending, 4010);
+     const { reconcileOrder } = require('../src/services/reconciliation');
+     const snapshot = () => db.paymentOrder.findUnique({ where: { id }, include: { refunds: true } });
+     const remote = { id: randomUUID(), payment_id: id, amount: 4010, status: 'processed' };
+     gateway.findRefundByReceipt = t.mock.fn(async () => undefined);
+     await reconcileOrder(await snapshot(), gateway);
+     assert.equal(gateway.findRefundByReceipt.mock.callCount(), 0);
+     await db.refund.update({ where: { idempotencyKey: keys[2] }, data: { createdAt: new Date(Date.now() - 120000) } });
+     const stale = await snapshot();
+     await reconcileOrder(stale, gateway);
+     assert.equal(await status(), 'PARTIALLY_REFUNDED');
+     assert.deepEqual(gateway.findRefundByReceipt.mock.calls[0].arguments, [id, keys[2], 40.10, 'INR']);
+     gateway.findRefundByReceipt.mock.mockImplementation(async () => remote);
+     await Promise.all([reconcileOrder(stale, gateway), reconcileOrder(stale, gateway)]);
+     await event({ gatewayRefundId: remote.id }, 4010);
      assert.equal(await status(), 'REFUNDED');
+     const recovered = await request(40.10, keys[2]);
+     assert.equal(recovered.gatewayRefundId, remote.id);
+     assert.equal(recovered.status, 'COMPLETED');
+     assert.equal(gateway.initiateRefund.mock.callCount(), 2);
+     assert.equal(await db.paymentAuditLog.count({ where: { paymentOrderId: id, action: 'REFUND_RECOVERED' } }), 1);
+     assert.equal(await db.paymentAuditLog.count({ where: { paymentOrderId: id, action: 'REFUND_COMPLETED' } }), 2);
 });
