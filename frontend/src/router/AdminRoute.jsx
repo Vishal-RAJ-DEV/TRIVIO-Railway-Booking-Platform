@@ -9,7 +9,7 @@ export default function AdminRoute() {
   useEffect(() => {
     let active = true;
     adminApi.checkAccess()
-      .then(() => { if (active) setAccess('granted'); })
+      .then(info => { if (active) setAccess(info); })
       .catch(() => { if (active) setAccess('denied'); });
     return () => { active = false; };
   }, []);
@@ -17,6 +17,6 @@ export default function AdminRoute() {
   if (access === 'checking') {
     return <div className="flex min-h-[50vh] items-center justify-center"><Spinner size="lg" /></div>;
   }
-  if (access !== 'granted') return <Navigate to="/" replace />;
-  return <Outlet />;
+  if (!Array.isArray(access?.permissions)) return <Navigate to="/" replace />;
+  return <Outlet context={access} />;
 }

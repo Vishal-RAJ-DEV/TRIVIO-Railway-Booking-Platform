@@ -9,7 +9,7 @@ const variants = {
 
 export default function Button({ children, variant = 'primary', loading, className = '', ...props }) {
   return (
-    <button className={`${variants[variant]} ${className}`} disabled={loading || props.disabled} {...props}>
+    <button {...props} aria-busy={loading || undefined} className={`${variants[variant]} ${className}`} disabled={loading || props.disabled}>
       {loading && <Spinner size="sm" />}
       {children}
     </button>

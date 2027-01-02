@@ -6,21 +6,30 @@ export function loadRazorpayScript() {
 
   scriptPromise = new Promise((resolve, reject) => {
     const existing = document.querySelector('script[data-razorpay-sdk]');
-    if (existing) {
-      existing.addEventListener('load', () => resolve(true), { once: true });
-      existing.addEventListener('error', () => reject(new Error('Failed to load Razorpay SDK')), { once: true });
-      return;
-    }
-
-    const script = document.createElement('script');
+    const script = existing || document.createElement('script');
+    const cleanup = () => {
+      clearTimeout(timer);
+      script.removeEventListener('load', loaded);
+      script.removeEventListener('error', failed);
+      scriptPromise = null;
+    };
+    const failed = () => {
+      cleanup();
+      script.remove();
+      reject(new Error('Payment checkout could not load. Check your connection and try again.'));
+    };
+    const loaded = () => {
+      if (!window.Razorpay) return failed();
+      cleanup();
+      resolve(true);
+    };
+    const timer = setTimeout(failed, 20000);
+    script.addEventListener('load', loaded);
+    script.addEventListener('error', failed);
+    if (existing) return;
     script.src = 'https://checkout.razorpay.com/v1/checkout.js';
     script.async = true;
     script.dataset.razorpaySdk = 'true';
-    script.onload = () => resolve(true);
-    script.onerror = () => {
-      scriptPromise = null;
-      reject(new Error('Failed to load Razorpay SDK'));
-    };
     document.body.appendChild(script);
   });
 
@@ -34,6 +43,7 @@ export function openRazorpayCheckout({ keyId, orderId, amount, currency, booking
     amount,
     currency: currency || 'INR',
     order_id: orderId,
+    retry: { enabled: false },
     name: 'TRIVIO',
     description: bookingDescription || 'Train Ticket Booking',
     prefill: {

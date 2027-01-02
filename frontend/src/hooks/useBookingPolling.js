@@ -1,51 +1,34 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { bookingApi } from '../api/booking.api';
-
-const TERMINAL_STATUSES = ['CONFIRMED', 'CANCELLED', 'FAILED', 'EXPIRED'];
-const POLL_INTERVAL = 3000;
-const MAX_POLLS = 20;
+import { needsUpdate } from '../utils/checkout.mjs';
 
 export function useBookingPolling(bookingId) {
-  const [booking, setBooking] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const pollCount = useRef(0);
-  const intervalRef = useRef(null);
-
-  const fetchBooking = useCallback(async () => {
-    try {
-      const res = await bookingApi.getById(bookingId);
-      const data = res.data || res;
-      setBooking(data);
-      setLoading(false);
-
-      if (TERMINAL_STATUSES.includes(data.status)) {
-        clearInterval(intervalRef.current);
-        return;
-      }
-
-      pollCount.current += 1;
-      if (pollCount.current >= MAX_POLLS) {
-        clearInterval(intervalRef.current);
-      }
-    } catch (err) {
-      setError(err.message);
-      setLoading(false);
-      clearInterval(intervalRef.current);
-    }
-  }, [bookingId]);
+  const [result, setResult] = useState({});
+  const [version, setVersion] = useState(0);
+  const refresh = useCallback(() => setVersion(value => value + 1), []);
 
   useEffect(() => {
-    if (!bookingId) return;
-    pollCount.current = 0;
-    setLoading(true);
-    fetchBooking();
+    let active = true;
+    let timer;
+    let count = 0;
+    async function poll() {
+      try {
+        const { data } = await bookingApi.getById(bookingId);
+        if (!active) return;
+        const pending = needsUpdate(data);
+        const paused = pending && ++count >= 20;
+        setResult({ booking: data, bookingId, receivedAt: Date.now(), paused });
+        if (pending && !paused) timer = setTimeout(poll, 3000);
+      } catch (err) {
+        if (active) setResult(previous => ({
+          ...(previous.bookingId === bookingId ? previous : {}),
+          bookingId, error: err.message, paused: true,
+        }));
+      }
+    }
+    poll();
+    return () => { active = false; clearTimeout(timer); };
+  }, [bookingId, version]);
 
-    intervalRef.current = setInterval(fetchBooking, POLL_INTERVAL);
-    return () => clearInterval(intervalRef.current);
-  }, [bookingId, fetchBooking]);
-
-  const refresh = () => fetchBooking();
-
-  return { booking, loading, error, refresh };
+  return result.bookingId === bookingId ? { ...result, refresh } : { loading: true, refresh };
 }

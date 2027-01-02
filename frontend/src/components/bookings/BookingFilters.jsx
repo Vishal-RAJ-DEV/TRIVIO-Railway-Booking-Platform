@@ -1,9 +1,10 @@
 const FILTERS = [
   { label: 'All', value: '' },
   { label: 'Confirmed', value: 'CONFIRMED' },
-  { label: 'Pending', value: 'PAYMENT_PENDING' },
+  { label: 'Pending', value: 'PENDING' },
   { label: 'Cancelled', value: 'CANCELLED' },
   { label: 'Failed', value: 'FAILED' },
+  { label: 'Expired', value: 'EXPIRED' },
 ];
 
 export default function BookingFilters({ active, onChange }) {
@@ -12,6 +13,7 @@ export default function BookingFilters({ active, onChange }) {
       {FILTERS.map((f) => (
         <button
           key={f.value}
+          aria-pressed={active === f.value}
           onClick={() => onChange(f.value)}
           className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
             active === f.value ? 'bg-primary-900 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'

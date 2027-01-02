@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../store/auth.store';
 import { authApi } from '../api/auth.api';
 import { useToast } from '../components/ui/Toast';
@@ -19,6 +19,12 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [regData, setRegData] = useState({ firstName: '', lastName: '', email: '', password: '', confirmPassword: '' });
   const [otp, setOtp] = useState('');
+  const [resendIn, setResendIn] = useState(0);
+  useEffect(() => {
+    if (!resendIn) return;
+    const timer = setTimeout(() => setResendIn(value => value - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
 
   const requestedRedirect = searchParams.get('redirect') || '/';
   const redirect = requestedRedirect.startsWith('/') && !requestedRedirect.startsWith('//') ? requestedRedirect : '/';
@@ -73,6 +79,8 @@ export default function LoginPage() {
     try {
       await authApi.sendOtp({ ...regData, email: regData.email.trim() });
       showToast('Verification code sent to your email.', 'success');
+      setOtp('');
+      setResendIn(60);
       setTab('otp');
     } catch (err) {
       setError(err.message || 'Unable to start registration.');
@@ -138,6 +146,7 @@ export default function LoginPage() {
               <form onSubmit={handleLogin} className="space-y-4">
                 <Input label="Email address" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required disabled={loading} />
                 <Input label="Password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required disabled={loading} />
+                <Link className="block text-sm text-right font-semibold underline" to="/forgot-password">Forgot password?</Link>
                 <Button type="submit" loading={loading} className="w-full py-3" disabled={loading}>Sign in to TRIVIO <span aria-hidden="true">→</span></Button>
               </form>
             </>
@@ -160,6 +169,9 @@ export default function LoginPage() {
             <form onSubmit={handleVerifyOtp} className="space-y-4">
               <Input label="6-digit verification code" inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" maxLength={6} required />
               <Button type="submit" loading={loading} className="w-full py-3">Verify email</Button>
+              <button type="button" className="w-full text-sm font-bold disabled:opacity-60" onClick={handleRegister} disabled={loading || !!resendIn}>
+                {resendIn ? 'Resend code in ' + resendIn + 's' : 'Resend code'}
+              </button>
               <button type="button" onClick={() => { setTab('register'); setError(''); }} className="w-full py-2 text-sm font-bold text-accent-600 hover:text-accent-700">Back to registration</button>
             </form>
           )}

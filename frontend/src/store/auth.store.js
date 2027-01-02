@@ -1,3 +1,4 @@
+import { useBookingStore } from './booking.store';
 import { create } from 'zustand';
 import { authApi } from '../api/auth.api';
 
@@ -38,3 +39,12 @@ if (typeof window !== 'undefined') {
     useAuthStore.getState().logout();
   });
 }
+
+useAuthStore.subscribe((state, previous) => {
+  if (previous.user?.id && previous.user.id !== state.user?.id) {
+    useBookingStore.getState().reset();
+    sessionStorage.removeItem('trivio.attempt');
+    Object.keys(sessionStorage).filter(key => key.startsWith('trivio.verifying.'))
+      .forEach(key => sessionStorage.removeItem(key));
+  }
+});

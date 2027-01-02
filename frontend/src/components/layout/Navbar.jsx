@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/auth.store';
+import useInbox from '../../hooks/useInbox';
 import { adminApi } from '../../api/admin.api';
 
 function BrandMark() {
@@ -18,7 +19,9 @@ function BrandMark() {
 export default function Navbar() {
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const unread = useInbox(isAuthenticated ? user?.id : null);
   const signOut = useAuthStore((s) => s.signOut);
+  const toggle = useRef(null);
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [canAccessAdmin, setCanAccessAdmin] = useState(false);
@@ -26,15 +29,15 @@ export default function Navbar() {
 
   useEffect(() => {
     let active = true;
+    setCanAccessAdmin(false);
     if (!isAuthenticated) {
-      setCanAccessAdmin(false);
       return () => { active = false; };
     }
     adminApi.checkAccess()
       .then(() => { if (active) setCanAccessAdmin(true); })
       .catch(() => { if (active) setCanAccessAdmin(false); });
     return () => { active = false; };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, user?.id]);
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -50,34 +53,52 @@ export default function Navbar() {
   const linkClass = ({ isActive }) => 'nav-link' + (isActive ? ' nav-link-active' : '');
 
   return (
-    <header className="trivio-nav">
+    <header className="trivio-nav" onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false);
+    }} onKeyDown={event => {
+      if (menuOpen && event.key === 'Escape') {
+        setMenuOpen(false);
+        toggle.current.focus();
+      }
+    }}>
       <div className="page-container flex h-[76px] items-center justify-between gap-4">
-        <Link to="/" className="brand-lockup" onClick={() => setMenuOpen(false)} aria-label="TRIVIO home">
+        <Link to="/" className="brand-lockup" onClick={() => setMenuOpen(false)}>
           <BrandMark />
           <span>
             <span className="brand-name">TRIVIO</span>
             <span className="brand-tagline">JOURNEYS ACROSS INDIA</span>
           </span>
+          <span className="sr-only">Home</span>
         </Link>
 
+        {unread > 0 && <Link to="/inbox" aria-label={unread + ' unread notifications'}
+          className="bg-accent-700 text-white text-xs px-2 py-1 rounded-full ml-auto lg:hidden"
+          onClick={() => setMenuOpen(false)}>{unread}</Link>}
         <button
           type="button"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-cream-300 text-primary-900 md:hidden"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-cream-300 text-primary-900 lg:hidden"
           aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          aria-expanded={menuOpen}
+          ref={toggle} aria-controls="navigation" aria-expanded={menuOpen}
           onClick={() => setMenuOpen((open) => !open)}
         >
           {menuOpen ? '×' : '☰'}
         </button>
 
-        <nav className={menuOpen ? 'absolute left-0 right-0 top-[75px] z-50 flex flex-col gap-2 border-b border-cream-200 bg-white p-4 shadow-soft md:static md:flex md:flex-row md:items-center md:border-0 md:bg-transparent md:p-0 md:shadow-none' : 'hidden md:flex md:flex-row md:items-center md:gap-2'}>
+        <nav id="navigation" aria-label="Primary" className={menuOpen ? 'absolute left-0 right-0 top-[75px] z-50 flex flex-col gap-2 border-b border-cream-200 bg-white p-4 shadow-soft lg:static lg:flex lg:flex-row lg:items-center lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none' : 'hidden lg:flex lg:flex-row lg:items-center lg:gap-2'}>
           <NavLink to="/" end className={linkClass} onClick={() => setMenuOpen(false)}>Home</NavLink>
           <NavLink to="/search" className={linkClass} onClick={() => setMenuOpen(false)}>Trains</NavLink>
           {isAuthenticated && <NavLink to="/bookings" className={linkClass} onClick={() => setMenuOpen(false)}>My Bookings</NavLink>}
+          {isAuthenticated && <NavLink to="/account" className={linkClass} onClick={() => setMenuOpen(false)}>Account</NavLink>}
+          {isAuthenticated && <NavLink to="/inbox" className={linkClass} onClick={() => setMenuOpen(false)}>
+            Inbox <span role="status">{unread > 0 && <span className="bg-accent-700 text-white text-xs px-2 py-1 rounded-full">
+              {unread}<span className="sr-only"> unread notifications</span>
+            </span>}</span>
+          </NavLink>}
+          {isAuthenticated && <NavLink to="/saved" className={linkClass} onClick={() => setMenuOpen(false)}>Saved</NavLink>}
+          <NavLink to="/help" className={linkClass} onClick={() => setMenuOpen(false)}>Help</NavLink>
           {canAccessAdmin && <NavLink to="/admin" className={linkClass} onClick={() => setMenuOpen(false)}>Admin</NavLink>}
           {isAuthenticated ? (
-            <div className="flex items-center gap-3 border-t border-cream-200 pt-3 md:border-0 md:pt-0">
-              <span className="hidden max-w-[140px] truncate text-sm font-bold text-primary-700 lg:inline">{user?.firstName || user?.email}</span>
+            <div className="flex items-center gap-3 border-t border-cream-200 pt-3 lg:border-0 lg:pt-0">
               <button type="button" onClick={handleLogout} disabled={loggingOut} className="nav-cta disabled:opacity-60">
                 {loggingOut ? 'Signing out…' : 'Sign out'}
               </button>

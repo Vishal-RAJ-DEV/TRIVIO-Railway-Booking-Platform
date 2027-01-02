@@ -10,15 +10,20 @@ export const useBookingStore = create((set, get) => ({
   passengers: [],
 
   // --- SEGMENT BOOKING: Store from/to station data when selecting a train ---
-  setSelectedTrain: (train, scheduleId) => set({
+  setSelectedTrain: (train, scheduleId, rows = []) => set(state => ({
     selectedTrain: train,
     scheduleId,
     fromStation: train.from ? { stationId: train.from.stationId, name: train.from.name, code: train.from.code, sequenceNumber: train.from.sequenceNumber } : null,
     toStation: train.to ? { stationId: train.to.stationId, name: train.to.name, code: train.to.code, sequenceNumber: train.to.sequenceNumber } : null,
-    selectedSeats: new Map(),
+    selectedSeats: state.scheduleId === scheduleId &&
+      state.fromStation?.stationId === train.from?.stationId && state.toStation?.stationId === train.to?.stationId
+      ? new Map(rows.filter(row => row.segmentStatus === 'AVAILABLE' && state.selectedSeats.has(row.seatId))
+        .map(row => [row.seatId, row]))
+      : new Map(),
     passengers: [],
-  }),
+  })),
 
+  clearSeats: () => set({ selectedSeats: new Map(), passengers: [] }),
   toggleSeat: (seat) => {
     const current = new Map(get().selectedSeats);
     if (current.has(seat.seatId)) {
