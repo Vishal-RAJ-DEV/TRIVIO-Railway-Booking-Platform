@@ -1,0 +1,85 @@
+# Private dependencies for local deployment checks only.
+name: trivio-demo
+services:
+  demo-postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?Run demo setup}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Run demo setup}
+      BOOKING_PASSWORD: ${BOOKING_PASSWORD:?Run demo setup}
+      INVENTORY_PASSWORD: ${INVENTORY_PASSWORD:?Run demo setup}
+      PAYMENT_PASSWORD: ${PAYMENT_PASSWORD:?Run demo setup}
+      USER_PASSWORD: ${USER_PASSWORD:?Run demo setup}
+    volumes:
+      - ./deploy/init-demo.sql:/docker-entrypoint-initdb.d/10-databases.sql:ro
+      - pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  demo-redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?Run demo setup}"]
+    volumes:
+      - cache:/data
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Run demo setup}
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  demo-kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    environment:
+      CLUSTER_ID: ${CLUSTER_ID:?Run demo setup}
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://demo-kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@demo-kafka:9094
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx384m"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - broker:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/9092'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  demo-search:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.12.0
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    volumes:
+      - index:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9200/_cluster/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  prepare:
+    depends_on:
+      demo-kafka: { condition: service_healthy }
+      demo-search: { condition: service_healthy }
+      demo-postgres: { condition: service_healthy }
+      demo-redis: { condition: service_healthy }
+
+volumes:
+  pg:
+  cache:
+  broker:
+  index:

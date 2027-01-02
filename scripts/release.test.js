@@ -3,15 +3,19 @@ const assert = require('node:assert/strict');
 const { verifyFiles } = require('./release');
 
 const files = ['frontend/test/checkout-browser.mjs', 'scripts/test-local-journey.js',
-     'frontend/package-lock.json', 'api-gateway/package-lock.json', 'frontend/.env.example'];
+     'frontend/package-lock.json', 'api-gateway/package-lock.json',
+          '.dockerignore', 'compose.demo.yml', 'compose.deploy.yml', 'deploy/init-demo.sql',
+          'deploy/service.Dockerfile', 'deploy/web.Dockerfile', 'deploy/nginx.conf',
+          'deploy/demo.js', 'deploy/launch.js', 'deploy/prepare.js', 'deploy/start-service.js',
+          'deploy/smoke.js', 'deploy/staging.example', 'frontend/.env.example'];
 for (const service of ['admin', 'booking', 'inventory', 'payment', 'user']) {
      const folder = service + '-service/prisma/migrations/';
      files.push(folder + 'migration_lock.toml', folder + 'initial/migration.sql');
 }
 
-test('release requires a paired browser suite and migrations for all five stores', () => {
+test('release requires a paired browser suite, deployment files and migrations for all five stores', () => {
      verifyFiles(files);
-     for (const missing of files.filter(path => !path.endsWith('.example'))) {
+     for (const missing of files.filter(path => path !== 'frontend/.env.example')) {
           assert.throws(() => verifyFiles(files.filter(path => path !== missing)), /Missing/);
      }
 });

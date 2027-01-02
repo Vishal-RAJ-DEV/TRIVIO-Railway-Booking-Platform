@@ -20,6 +20,10 @@ Get-FileHash -Algorithm SHA256 <archive-path>
 
 For the remaining steps, extract the ZIP and open its trivio directory. When using separate worktrees, substitute the UI worktree path for frontend and pass it with -FrontendPath to start-local.ps1.
 
+## Container deployment
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for TLS, the deployment launcher, private dependencies, isolated smoke tests and rollback.
+
 ## Development installation
 
 1. Install Node 22.21.0, npm, Docker Desktop and PowerShell. Chrome and Edge are used for the browser tests. Run the following from the combined root.

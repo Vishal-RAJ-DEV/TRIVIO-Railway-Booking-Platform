@@ -1,0 +1,23 @@
+name: Isolated container smoke test
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.21.0'
+      - run: node deploy/demo.js
+      - run: node deploy/launch.js demo check
+      - run: node deploy/launch.js demo build
+      - run: node deploy/launch.js demo up
+      - run: node deploy/smoke.js
+      - run: node deploy/launch.js demo seed
+      - run: node deploy/smoke.js --seeded
+      - if: always()
+        run: node deploy/launch.js demo stop

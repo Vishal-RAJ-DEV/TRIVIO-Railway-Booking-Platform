@@ -101,6 +101,7 @@ junit.xml
 
 # PostgreSQL dumps
 *.sql
+!/deploy/init-demo.sql
 !/*-service/prisma/migrations/*/migration.sql
 *.dump
 

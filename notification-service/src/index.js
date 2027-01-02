@@ -14,6 +14,13 @@ async function startNotificationService() {
 
           await emailConsumer.start();
 
+          // Container liveness only. Start after the Kafka subscription succeeds.
+          if (process.env.WORKER_HEALTH_PORT) {
+               require('node:http').createServer((req, res) => {
+                    res.writeHead(req.url === '/health' && req.method === 'GET' ? 200 : 404).end();
+               }).listen(Number(process.env.WORKER_HEALTH_PORT), '127.0.0.1');
+          }
+
           logger.info('✅ Notification Service started successfully');
           logger.info('Service is ready to process notifications');
 

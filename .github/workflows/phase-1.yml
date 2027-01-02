@@ -24,7 +24,7 @@ jobs:
         with:
           node-version: '22.21.0'
       - name: Check backend syntax
-        run: git ls-files -z '*-service/*.js' 'api-gateway/*.js' 'shared/*.js' 'scripts/*.js' | xargs -0 -n 1 node --check
+        run: git ls-files -z '*-service/*.js' 'api-gateway/*.js' 'shared/*.js' 'scripts/*.js' 'deploy/*.js' | xargs -0 -n 1 node --check
       - name: Install locked backend dependencies
         run: |
           for folder in *-service api-gateway; do npm --prefix "$folder" ci; done
@@ -61,5 +61,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.21.0'
+      - name: Validate isolated deployment configuration
+        run: |
+          node deploy/demo.js
+          node deploy/launch.js demo check
       - name: Verify source packaging from the tested commit
         run: node scripts/release.js

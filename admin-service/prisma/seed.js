@@ -10,10 +10,12 @@ const { stations, trains, coachTrain, departureDates } = require('./railway.data
 
 // Route and schedule events have different topics. Wait for the route projection
 // before publishing a schedule, or search may consume the schedule first.
+const demo = process.env.TRIVIO_DEMO_SEED === 'true';
+const searchHost = demo ? 'search-service' : 'localhost';
 const waitForRoute = async (trainId, stops) => {
      const query = new URLSearchParams({ from: stops[0].code, to: stops.at(-1).code });
      for (let attempt = 0; attempt < 60; attempt++) {
-          const response = await fetch('http://localhost:4002/trains?' + query, {
+          const response = await fetch('http://' + searchHost + ':4002/trains?' + query, {
                signal: AbortSignal.timeout(10000),
           });
           if (!response.ok) throw new Error('Route search failed with HTTP ' + response.status);
@@ -26,13 +28,18 @@ const waitForRoute = async (trainId, stops) => {
 
 const seed = async () => {
      const database = new URL(process.env.DATABASE_URL);
-     if (process.env.NODE_ENV !== 'development' || !['localhost', '127.0.0.1'].includes(database.hostname)
-          || database.pathname !== '/admin_service_database' || !['localhost:9093', '127.0.0.1:9093'].includes(process.env.KAFKA_BROKER)) {
+     const localTarget = ['localhost', '127.0.0.1'].includes(database.hostname) &&
+          ['localhost:9093', '127.0.0.1:9093'].includes(process.env.KAFKA_BROKER);
+     const demoTarget = database.hostname === 'demo-postgres' && database.username === 'demo_admin' &&
+          process.env.KAFKA_BROKER === 'demo-kafka:9092';
+     if (process.env.NODE_ENV !== 'development' || database.pathname !== '/admin_service_database' ||
+          !(demo ? demoTarget : localTarget)) {
           throw new Error('Seeding requires the local development admin database and Kafka broker');
      }
 
      for (const port of [4002, 4007]) {
-          const response = await fetch('http://localhost:' + port + '/health', { signal: AbortSignal.timeout(5000) });
+          const host = port === 4002 ? searchHost : (demo ? 'inventory-service' : 'localhost');
+          const response = await fetch('http://' + host + ':' + port + '/health', { signal: AbortSignal.timeout(5000) });
           if (!response.ok) throw new Error('Service unavailable on port ' + port);
      }
      await connectProducer();

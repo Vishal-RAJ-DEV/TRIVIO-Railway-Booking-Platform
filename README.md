@@ -187,6 +187,10 @@ docker compose version
 
 Use the [release guide](RELEASE.md) for locked installation, database migrations and local configuration. The release/v1.0 branch and its source package include the frontend and all backend services. See the [integration record](PHASE_15_1.md) for verification details.
 
+### Container deployment
+
+Use the [container deployment guide](DEPLOYMENT.md) for the isolated HTTPS demo or a private Test Mode staging host. It uses separate Compose configuration. The instructions below run the development stack directly on the host.
+
 ### Running the Application
 
 From the combined source root on Windows, after configuration and migration, run the following in PowerShell.

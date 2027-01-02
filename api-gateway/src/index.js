@@ -10,6 +10,8 @@ const { reqLogger } = require('./middlewares/req.middleware');
 const { corsMiddleware } = require('./middlewares/cors.middleware');
 const routes = require('./routes');
 const app = express();
+// The deployment proxy replaces forwarding headers and is the sole public entry point.
+if (process.env.TRUST_EDGE_PROXY === 'true') app.set('trust proxy', 1);
 
 
 app.use(reqLogger);

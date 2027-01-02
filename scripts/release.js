@@ -6,7 +6,11 @@ const { createHash } = require('node:crypto');
 
 function verifyFiles(paths) {
      const required = ['frontend/test/checkout-browser.mjs', 'scripts/test-local-journey.js',
-          'frontend/package-lock.json', 'api-gateway/package-lock.json'];
+          'frontend/package-lock.json', 'api-gateway/package-lock.json',
+          '.dockerignore', 'compose.demo.yml', 'compose.deploy.yml', 'deploy/init-demo.sql',
+          'deploy/service.Dockerfile', 'deploy/web.Dockerfile', 'deploy/nginx.conf',
+          'deploy/demo.js', 'deploy/launch.js', 'deploy/prepare.js', 'deploy/start-service.js',
+          'deploy/smoke.js', 'deploy/staging.example'];
      for (const service of ['admin', 'booking', 'inventory', 'payment', 'user']) {
           const folder = service + '-service/prisma/migrations/';
           required.push(folder + 'migration_lock.toml');
