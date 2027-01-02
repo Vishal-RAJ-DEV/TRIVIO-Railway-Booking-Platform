@@ -19,5 +19,6 @@ jobs:
       - run: node deploy/smoke.js
       - run: node deploy/launch.js demo seed
       - run: node deploy/smoke.js --seeded
+      - run: node deploy/monitor.js demo
       - if: always()
         run: node deploy/launch.js demo stop

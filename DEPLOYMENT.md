@@ -50,6 +50,10 @@ Verify the trusted HTTPS endpoint, access controls, train search, browser login,
 
 For a controlled stop use `node deploy/launch.js staging stop`. Keep the previous images. Restore the previous image tag and configuration only after checking database compatibility. Follow [rollback instructions](RELEASE.md) for in-progress payments or incompatible migrations.
 
+## Monitoring
+
+Run `node deploy/monitor.js demo` or `node deploy/monitor.js staging` after startup. See the [monitoring runbook](PHASE_15_4.md) for scheduling, exit codes, log retention and recovery.
+
 ## Automation
 
 The release workflow runs deployment validation before packaging. The manual Isolated container smoke test workflow builds and starts a temporary local stack on its runner and checks HTTPS and seeded search. Neither workflow has deployment credentials or publishes a live environment.

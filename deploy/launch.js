@@ -44,10 +44,8 @@ function validate(services, demo) {
      }
 }
 
-function launch(mode, action) {
-     if (!['demo', 'staging'].includes(mode) || !['check', 'build', 'up', 'stop', 'seed'].includes(action)) {
-          throw Error('Usage: node deploy/launch.js demo|staging check|build|up|stop|seed');
-     }
+function compose(mode) {
+     if (!['demo', 'staging'].includes(mode)) throw Error('Expected demo or staging');
      const demo = mode === 'demo';
      const file = demo ? 'tmp/deploy-demo/.env' : 'tmp/staging/.env';
      const args = ['compose', '--env-file', file, '-f', 'compose.deploy.yml'];
@@ -57,8 +55,17 @@ function launch(mode, action) {
      // Do not let a caller's project name reuse another stack or its volumes.
      delete env.COMPOSE_PROJECT_NAME;
      const run = (params, output = false) => execFileSync('docker', [...args, ...params], {
-          cwd: root, env, encoding: 'utf8', stdio: output ? ['ignore', 'pipe', 'inherit'] : 'inherit',
+          cwd: root, env, encoding: 'utf8', timeout: output ? 30000 : undefined,
+          stdio: output ? ['ignore', 'pipe', 'inherit'] : 'inherit',
      });
+     return { config, demo, run };
+}
+
+function launch(mode, action) {
+     if (!['check', 'build', 'up', 'stop', 'seed'].includes(action)) {
+          throw Error('Usage: node deploy/launch.js demo|staging check|build|up|stop|seed');
+     }
+     const { config, demo, run } = compose(mode);
      if (action === 'stop') return run(['stop']);
      const { services } = JSON.parse(run(['config', '--format', 'json'], true));
      validate(services, demo);
@@ -86,4 +93,4 @@ if (require.main === module) {
           process.exitCode = 1;
      }
 }
-module.exports = { validate };
+module.exports = { validate, compose };
