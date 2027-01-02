@@ -1,3 +1,4 @@
+const { rollingStream } = require('../../../shared/utils/rollingLog');
 const winston = require('winston');
 const { config } = require('./index');
 
@@ -25,8 +26,11 @@ const logger = winston.createLogger({
                     })
                )
           }),
-          new winston.transports.File({ filename: 'logs/error.log', level: 'error' }),
-          new winston.transports.File({ filename: 'logs/combined.log' })
+          // Managed local sessions and containers already capture console output.
+          ...(!process.env.TRIVIO_LOCAL_SERVICE && config.NODE_ENV !== 'production' ? [
+               new winston.transports.Stream({ stream: rollingStream('logs/error.log'), level: 'error' }),
+               new winston.transports.Stream({ stream: rollingStream('logs/combined.log') }),
+          ] : []),
      ]
 });
 

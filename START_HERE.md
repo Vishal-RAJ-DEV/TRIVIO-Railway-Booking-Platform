@@ -144,6 +144,31 @@ This adds missing schedules over a rolling 14-day window starting tomorrow in In
 
 Open [TRIVIO](http://localhost:3000) and search NDLS to MMCT for tomorrow. Edit React code under `frontend/src` and service code under the corresponding `src`. Vite reloads UI edits. Restart the app after backend or environment changes. See [verification commands](RELEASE.md#verification) before committing changes.
 
+### Watch live requests
+
+Start the app with `.\scripts\start-local.ps1`. In a **second PowerShell terminal** at the same project root run the following.
+
+```powershell
+.\scripts\monitor-local.ps1
+```
+
+Try a search in the browser. The monitor prints completed requests, downstream destinations, response codes, timings, database operation names, Kafka publishes and consumer results. Press Ctrl+C to stop watching. The servers keep running.
+
+| Goal | Command |
+| --- | --- |
+| Watch only new requests | `.\scripts\monitor-local.ps1 -Tail 0` |
+| Follow a booking across services | `.\scripts\monitor-local.ps1 -Service gateway,booking,inventory,payment,notification` |
+| Only errors | `.\scripts\monitor-local.ps1 -ErrorsOnly` |
+| Mark calls taking at least 500 ms | `.\scripts\monitor-local.ps1 -SlowMs 500` |
+| Inspect recent output and exit | `.\scripts\monitor-local.ps1 -Once -Tail 20 -NoColor` |
+| Follow a single request | `.\scripts\monitor-local.ps1 -RequestId 'paste-the-id-here'` |
+
+To find an ID, open the browser developer tools, go to **Network**, select the API call and copy **X-Request-Id** from the response headers. You can also use the ID at the end of a monitor line. Filters can be combined. The monitor reads the last five entries per active stream by default, or up to 500 when given a request ID, then watches for new entries. A request ID covers the internal calls and Kafka events that carry it. A later payment callback, scheduled job or browser request can start a separate trace.
+
+Green indicates successful HTTP calls, red indicates failed operations, HTTP 4xx/5xx or stderr, yellow indicates warnings or slow operations, blue indicates Kafka and magenta indicates database work. The default slow threshold is 1000 ms. Errors take priority over slow warnings. Colors turn off for redirected output.
+
+The monitor follows managed application logs. Individual `npm run dev` terminals continue to show their own console output. For infrastructure use `docker compose logs --tail 20 -f`. See [log storage and rotation](OPERATIONS.md#local-log-storage) for retention and Docker settings.
+
 ### 6. Stop or restart
 
 Finish any active checkouts first. The script ends the local Node processes launched by this version of the startup script. It checks the saved process ID and start time. Keep `logs/*.process.json` while servers are running.

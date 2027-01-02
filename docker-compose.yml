@@ -1,7 +1,12 @@
 name: railway-booking-platform
 
+x-log-policy: &log-policy
+  driver: json-file
+  options: { max-size: "10m", max-file: "5", compress: "true" }
+
 services:
   postgres:
+    logging: *log-policy
     image: postgres:15
     container_name: postgres
     restart: always
@@ -17,6 +22,7 @@ services:
       - railway-booking-network
   
   pgadmin: 
+    logging: *log-policy
     image: dpage/pgadmin4
     container_name: pgadmin
     environment:
@@ -30,6 +36,7 @@ services:
       - railway-booking-network
 
   redis:
+    logging: *log-policy
     image: redis/redis-stack:6.2.6-v19
     container_name: redis
     restart: always
@@ -43,6 +50,7 @@ services:
     networks:
       - railway-booking-network
   zookeeper:
+    logging: *log-policy
     image: confluentinc/cp-zookeeper:7.5.0
     container_name: zookeeper
     restart: always
@@ -58,6 +66,7 @@ services:
       - railway-booking-network
 
   kafka:
+    logging: *log-policy
     image: confluentinc/cp-kafka:7.5.0
     container_name: kafka
     restart: always
@@ -82,6 +91,7 @@ services:
       - railway-booking-network
 
   kafka-ui:
+    logging: *log-policy
     image: provectuslabs/kafka-ui:latest
     container_name: kafka-ui
     restart: always
@@ -97,6 +107,7 @@ services:
       - railway-booking-network
   
   elasticsearch:
+    logging: *log-policy
     image: docker.elastic.co/elasticsearch/elasticsearch:8.12.0
     container_name: elasticsearch
     restart: always
@@ -112,6 +123,7 @@ services:
       - railway-booking-network
 
   kibana:
+    logging: *log-policy
     image: docker.elastic.co/kibana/kibana:8.12.0
     container_name: kibana
     restart: always

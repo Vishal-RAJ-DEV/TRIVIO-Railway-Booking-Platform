@@ -1,3 +1,4 @@
+const { sendEvent } = require('../../../../shared/utils/trace');
 const { producer, connectProducer } = require('../../config/kafka');
 const logger = require('../../config/logger');
 const { KAFKA_TOPICS } = require('../../../../shared/constants/kafka-topics');
@@ -15,7 +16,7 @@ class PaymentProducer {
      async sendMessage(topic, key, value) {
           try {
                await this.initialize();
-               const result = await producer.send({
+               const result = await sendEvent(producer, {
                     topic,
                     messages: [{
                          key: key || `${topic}-${Date.now()}`,

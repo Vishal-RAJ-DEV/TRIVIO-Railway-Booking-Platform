@@ -1,3 +1,4 @@
+const { sendEvent } = require('../../../../shared/utils/trace');
 const { producer, connectProducer } = require('../../config/kafka');
 const logger = require('../../config/logger');
 const { KAFKA_TOPICS } = require('../../../../shared/constants/kafka-topics');
@@ -25,7 +26,7 @@ class BookingProducer {
           let lastError;
           for (let attempt = 1; attempt <= MAX_PUBLISH_RETRIES; attempt++) {
                try {
-                    const result = await producer.send({
+                    const result = await sendEvent(producer, {
                          topic,
                          messages: [{
                               key: key || `${topic}-${Date.now()}`,

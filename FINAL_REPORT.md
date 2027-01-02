@@ -2,6 +2,12 @@
 
 Start with [the Windows instructions](START_HERE.md). The packaged source contains the integrated frontend, gateway, seven backend services, database migrations, seed, test suites and deployment tooling. It is intended for local development and demonstrations. No live rail operator or production payment service is connected by the release.
 
+## Phase 16 monitoring update
+
+Run [the local viewer](START_HERE.md#watch-live-requests) from a second PowerShell window. [Operations](OPERATIONS.md#local-log-storage) explains retention and Docker settings. The latest backend and release suite passed 59 tests, including live file replacement, gzip recovery, the 10 MiB threshold, expiry, filtering and parallel trace isolation. The earlier release results below describe the baseline.
+
+Live verification linked a journey search from the gateway through search and inventory to a Prisma call. Error-only monitoring showed the denied anonymous profile request and excluded the successful health check. Ctrl+C left the gateway running. Isolated Chrome and Edge checkout tests passed again with tracing enabled. Five gateway request IDs continued into Kafka events. Both Compose configurations were rendered and checked. Existing development containers were started and stopped without recreation, so their original Docker logging settings remain until recreated.
+
 ## Verification
 
 | Area | Local result |

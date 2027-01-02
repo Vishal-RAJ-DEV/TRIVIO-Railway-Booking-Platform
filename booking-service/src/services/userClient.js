@@ -1,3 +1,4 @@
+const { attachRequestId } = require('../../../shared/utils/trace');
 const axios = require('axios');
 const { config } = require('../config');
 const logger = require('../config/logger');
@@ -10,6 +11,7 @@ const client = axios.create({
           'x-internal-service-key': config.INTERNAL_SERVICE_KEY,
      },
 });
+attachRequestId(client, 'user-service');
 
 async function withRetry(fn, maxRetries = 3) {
      let lastError;

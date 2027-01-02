@@ -14,6 +14,7 @@ if (!globalForPrisma.prisma) {
      });
 }
 
-const prisma = globalForPrisma.prisma;
+const { traceDatabase } = require('../../../shared/utils/trace');
+const prisma = traceDatabase(globalForPrisma.prisma);
 
 module.exports = prisma;

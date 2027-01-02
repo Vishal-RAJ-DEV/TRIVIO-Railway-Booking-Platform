@@ -1,3 +1,4 @@
+const { outbound } = require('../../../shared/utils/trace');
 const { redis } = require('../config/redis');
 const stations = require('./stationCache').stationCache(redis);
 const axios = require('axios');
@@ -123,7 +124,8 @@ async function forwardRequest(serviceUrl, path, method, data, headers, circuitBr
      });
 
      try {
-          const response = await circuitBreaker.execute(() => axios(requestConfig));
+          const response = await outbound(circuitBreaker.serviceName, method, () =>
+               circuitBreaker.execute(() => axios(requestConfig)));
 
           logger.debug('Upstream response', {
                status: response.status,

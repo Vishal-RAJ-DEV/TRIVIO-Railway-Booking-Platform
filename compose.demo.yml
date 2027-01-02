@@ -1,7 +1,12 @@
 # Private dependencies for local deployment checks only.
 name: trivio-demo
+x-log-policy: &log-policy
+  driver: json-file
+  options: { max-size: "10m", max-file: "5", compress: "true" }
+
 services:
   demo-postgres:
+    logging: *log-policy
     image: postgres:15
     environment:
       POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?Run demo setup}
@@ -20,6 +25,7 @@ services:
       retries: 30
 
   demo-redis:
+    logging: *log-policy
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?Run demo setup}"]
     volumes:
@@ -33,6 +39,7 @@ services:
       retries: 30
 
   demo-kafka:
+    logging: *log-policy
     image: confluentinc/cp-kafka:7.5.0
     environment:
       CLUSTER_ID: ${CLUSTER_ID:?Run demo setup}
@@ -58,6 +65,7 @@ services:
       retries: 30
 
   demo-search:
+    logging: *log-policy
     image: docker.elastic.co/elasticsearch/elasticsearch:8.12.0
     environment:
       discovery.type: single-node

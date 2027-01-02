@@ -7,6 +7,8 @@ const { createHash } = require('node:crypto');
 function verifyFiles(paths) {
      const required = ['frontend/test/checkout-browser.mjs', 'scripts/test-local-journey.js',
           'START_HERE.md', 'scripts/start-local.ps1', 'scripts/local-process.ps1', 'scripts/stop-local.ps1',
+          'scripts/local-output.js', 'scripts/monitor-local.ps1', 'scripts/monitor-local.js',
+          'shared/utils/rollingLog.js', 'shared/utils/trace.js',
           'frontend/package-lock.json', 'api-gateway/package-lock.json',
           '.dockerignore', 'compose.demo.yml', 'compose.deploy.yml', 'deploy/init-demo.sql',
           'deploy/service.Dockerfile', 'deploy/web.Dockerfile', 'deploy/nginx.conf',

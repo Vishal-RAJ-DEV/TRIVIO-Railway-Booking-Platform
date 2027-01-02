@@ -1,3 +1,5 @@
+const { outbound } = require('../../../shared/utils/trace');
+const { requestId } = require('../../../shared/utils/requestLog');
 const { esClient, TRAIN_INDEX, STATION_INDEX } = require('../config/elasticsearch');
 const logger = require('../config/logger');
 
@@ -395,11 +397,11 @@ const getDepartures = async (from, to, date) => {
      const ids = trips.map(trip => trip.schedule.scheduleId);
      for (let i = 0; i < ids.length; i += 350) {
           try {
-               const response = await fetch(config.INVENTORY_SERVICE_URL + '/schedules/segments', {
+               const response = await outbound('inventory-service', 'POST', () => fetch(config.INVENTORY_SERVICE_URL + '/schedules/segments', {
                     method: 'POST', signal: AbortSignal.timeout(4000),
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', ...(requestId() && { 'x-request-id': requestId() }) },
                     body: JSON.stringify({ scheduleIds: ids.slice(i, i + 350), from: query.from, to: query.to }),
-               });
+               }));
                if (!response.ok) throw new Error('Inventory HTTP ' + response.status);
                rows.push(...(await response.json()).data);
           } catch (err) {

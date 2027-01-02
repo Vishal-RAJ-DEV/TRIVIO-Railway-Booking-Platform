@@ -4,6 +4,10 @@ const { AsyncLocalStorage } = require('node:async_hooks');
 const context = new AsyncLocalStorage();
 const routes = new Map();
 const requestId = () => context.getStore();
+function withRequestId(value, callback) {
+     const id = Buffer.isBuffer(value) ? value.toString() : value;
+     return context.run(typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id) ? id : randomUUID(), callback);
+}
 const snapshot = () => Array.from(routes, ([route, row]) => ({
      route, requests: row.requests, errors: row.errors, throttled: row.throttled,
      averageMs: Math.round(row.ms / row.requests), maxMs: row.maxMs,
@@ -38,4 +42,4 @@ function requestLog(logger, gateway = false) {
      };
 }
 
-module.exports = { requestLog, requestId, snapshot };
+module.exports = { requestLog, requestId, withRequestId, snapshot };

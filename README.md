@@ -22,7 +22,7 @@ PostgreSQL stores service data. Redis supports sessions and seat locks. Kafka di
 
 - [Setup, start and stop](START_HERE.md)
 - [Container deployment](DEPLOYMENT.md)
-- [Monitoring and incident response](OPERATIONS.md)
+- [Live log viewer](START_HERE.md#watch-live-requests) and [monitoring and incident response](OPERATIONS.md)
 - [Tests, packaging and rollback](RELEASE.md)
 - [Final verification and remaining limits](FINAL_REPORT.md)
 

@@ -1,9 +1,13 @@
 const { setTimeout: delay } = require('node:timers/promises');
+const { withRequestId } = require('./requestLog');
+const { trace, sendEvent } = require('./trace');
 const { DLQ_MAX_RETRIES } = require('../constants/kafka-topics');
 
 // Retry in the partition handler so transient failures do not require a consumer restart.
 function withDLQ(producer, dlqTopic, logger, handler) {
-     return async ({ topic, partition, message, heartbeat }) => {
+     return packet => withRequestId(packet.message.headers?.['x-request-id'], () => consume(packet));
+
+     async function consume({ topic, partition, message, heartbeat }) {
           const context = { topic, partition, offset: message.offset };
           let parsedValue;
           try {
@@ -12,10 +16,13 @@ function withDLQ(producer, dlqTopic, logger, handler) {
                return park('INVALID_JSON');
           }
           for (let attempt = 1; attempt <= DLQ_MAX_RETRIES; attempt++) {
+               const started = performance.now();
                try {
                     await handler({ topic, partition, message, parsedValue });
+                    trace('kafka', 'Consume ' + topic, started);
                     return;
                } catch {
+                    trace('kafka', 'Consume ' + topic, started, true);
                     logger.error('Kafka handler failed', { ...context, attempt });
                     if (attempt === DLQ_MAX_RETRIES) return park('HANDLER_FAILED');
                     await delay(100 * 2 ** (attempt - 1));
@@ -26,7 +33,7 @@ function withDLQ(producer, dlqTopic, logger, handler) {
           async function park(reason) {
                // Propagate publish failures to KafkaJS. Never acknowledge a lost message.
                try {
-                    await producer.send({
+                    await sendEvent(producer, {
                          topic: dlqTopic,
                          messages: [{
                               key: message.key,
@@ -47,7 +54,7 @@ function withDLQ(producer, dlqTopic, logger, handler) {
                     throw error;
                }
           }
-     };
+     }
 }
 
 module.exports = { withDLQ };

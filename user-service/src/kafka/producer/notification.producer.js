@@ -1,3 +1,4 @@
+const { sendEvent } = require('../../../../shared/utils/trace');
 const { producer, connectProducer } = require('../../config/kafka');
 const logger = require('../../config/logger');
 const { KAFKA_TOPICS } = require('../../../../shared/constants/kafka-topics');
@@ -28,7 +29,7 @@ class NotificationProducer {
                     }]
                }
 
-               const result = await producer.send(message);
+               const result = await sendEvent(producer, message);
                logger.info(`Message sent to kafka topic: ${topic}`, {
                     key,
                     partition: result[0].partition,

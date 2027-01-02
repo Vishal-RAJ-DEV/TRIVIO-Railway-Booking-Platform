@@ -7,6 +7,7 @@ $logs = Join-Path $root 'logs'
 New-Item -Path $logs -ItemType Directory -Force | Out-Null
 
 # Local overrides only. Preserve Elasticsearch documents across service restarts.
+$previousService = $env:TRIVIO_LOCAL_SERVICE
 $previousBroker = $env:KAFKA_BROKER
 $previousRecreate = $env:ES_RECREATE_INDICES
 $previousBooking = $env:BOOKING_SERVICE_URL
@@ -31,14 +32,17 @@ try {
             Write-Output "$service already started ($($running.Id))"
             continue
         }
-        $process = Start-Process -FilePath 'node.exe' -ArgumentList $entry -WorkingDirectory $folder `
-            -WindowStyle Hidden -PassThru -RedirectStandardOutput "$logs/$service.log" `
-            -RedirectStandardError "$logs/$service.error.log"
+        $env:TRIVIO_LOCAL_SERVICE = $service
+        $preload = Join-Path $PSScriptRoot 'local-output.js'
+        $arguments = '--require "' + $preload + '" ' + $entry
+        $process = Start-Process -FilePath 'node.exe' -ArgumentList $arguments -WorkingDirectory $folder `
+            -WindowStyle Hidden -PassThru
         @{ id = $process.Id; started = $process.StartTime.ToUniversalTime().Ticks.ToString() } |
             ConvertTo-Json -Compress | Set-Content -LiteralPath $record
         Write-Output "$service launched ($($process.Id))"
     }
 } finally {
+    $env:TRIVIO_LOCAL_SERVICE = $previousService
     $env:KAFKA_BROKER = $previousBroker
     $env:ES_RECREATE_INDICES = $previousRecreate
     $env:BOOKING_SERVICE_URL = $previousBooking
