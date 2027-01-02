@@ -46,13 +46,13 @@ node deploy/launch.js staging up
 
 Startup waits for infrastructure checks, application health and the web listener. The broker role must be able to list topics and create missing ones. Existing topics and indices are preserved. The notification worker opens a loopback health listener after Kafka subscription. Health probes check process responsiveness and initial startup. They do not guarantee continued downstream connectivity. Compose restart policies handle process exits. An unhealthy running container still needs operator attention.
 
-Verify the trusted HTTPS endpoint, access controls, train search, browser login, mail and the [Test Mode payment checklist](PHASE_15_2.md). The webhook path is /api/payments/webhooks/razorpay. Register the full HTTPS URL separately after approval. No script registers external webhooks, publishes images or deploys to a remote host.
+Verify the trusted HTTPS endpoint, access controls, train search, browser login, mail and the [Test Mode payment checklist](RELEASE.md#provider-checks). The webhook path is /api/payments/webhooks/razorpay. Register the full HTTPS URL separately after approval. No script registers external webhooks, publishes images or deploys to a remote host.
 
 For a controlled stop use `node deploy/launch.js staging stop`. Keep the previous images. Restore the previous image tag and configuration only after checking database compatibility. Follow [rollback instructions](RELEASE.md) for in-progress payments or incompatible migrations.
 
 ## Monitoring
 
-Run `node deploy/monitor.js demo` or `node deploy/monitor.js staging` after startup. See the [monitoring runbook](PHASE_15_4.md) for scheduling, exit codes, log retention and recovery.
+Run `node deploy/monitor.js demo` or `node deploy/monitor.js staging` after startup. See the [monitoring runbook](OPERATIONS.md) for scheduling, exit codes, log retention and recovery.
 
 ## Automation
 

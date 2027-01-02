@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { verifyFiles } = require('./release');
 
 const files = ['frontend/test/checkout-browser.mjs', 'scripts/test-local-journey.js',
+          'START_HERE.md', 'scripts/start-local.ps1', 'scripts/local-process.ps1', 'scripts/stop-local.ps1',
      'frontend/package-lock.json', 'api-gateway/package-lock.json',
           '.dockerignore', 'compose.demo.yml', 'compose.deploy.yml', 'deploy/init-demo.sql',
           'deploy/service.Dockerfile', 'deploy/web.Dockerfile', 'deploy/nginx.conf',

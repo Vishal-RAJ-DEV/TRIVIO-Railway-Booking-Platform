@@ -1,6 +1,6 @@
-# Phase 15.4 — Host monitoring and incident checks
+# Host monitoring and incident checks
 
-Based on phase-15.3 at 7476f0d. Run from the integrated project directory with the same Docker context, Compose version and local configuration as the launcher.
+Run from the integrated project directory with the same Docker context, Compose version and local configuration as the launcher.
 
 ## Operating the monitor
 
@@ -24,9 +24,3 @@ The JSON lines in `logs/monitor-demo.jsonl` and `logs/monitor-staging.jsonl` rot
 2. For HTTPS failures, verify the listener, DNS and certificate chain. Renew a certificate flagged for expiry and reload the web service. For an unexpected anonymous response, check routing, access controls, allowed origins and throttling. Stop rollout if the profile is accessible anonymously.
 3. For booking and payment incidents, inspect staff diagnostics and reconcile provider records before retrying. Follow the [rollback guide](RELEASE.md). Do not replay a payment to test recovery.
 4. Rerun the monitor and verify recovery. On the seeded local demo also run `node deploy/smoke.js --seeded`. A passing probe alone cannot prove checkout, mail delivery or all upstream dependencies work.
-
-## Local verification
-
-Eight tests passed across monitoring, release and deployment. The demo monitor detected startup delays and recovered. Stopping the isolated web container triggered service and HTTPS alerts. Restarting it restored HTTPS first, then the Docker health check passed and the monitor recorded recovery. The seeded smoke test passed including the signed webhook probe, altered and unsigned request rejection, overnight search, fare and 72 seats.
-
-Removed 50 old test, build and empty logs. Repeated service modules and migration locks are runtime or build inputs and were retained. No live payment, remote staging, alert delivery, backup restoration or GitHub Actions run was attempted. The public provider checks and final main integration remain pending.
