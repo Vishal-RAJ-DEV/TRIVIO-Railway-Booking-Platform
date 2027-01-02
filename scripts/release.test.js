@@ -22,3 +22,36 @@ test('release blocks local configuration, key files, logs and generated director
           assert.throws(() => verifyFiles([...files, path]), /Unexpected local file/);
      }
 });
+
+test('a standalone checkout packages only HEAD and refuses to overwrite its archive', t => {
+     const fs = require('node:fs');
+     const path = require('node:path');
+     const { execFileSync } = require('node:child_process');
+     const { createHash } = require('node:crypto');
+     const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'trivio-release-'));
+     t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+     const options = { cwd: root, encoding: 'utf8', stdio: 'pipe' };
+     const git = (...args) => execFileSync('git', args, options).trim();
+     const run = () => execFileSync(process.execPath, ['scripts/release.js'], options);
+     git('init', '-q');
+     for (const file of files) {
+          const target = path.join(root, file);
+          fs.mkdirSync(path.dirname(target), { recursive: true });
+          fs.writeFileSync(target, 'fixture');
+     }
+     fs.copyFileSync(require.resolve('./release'), path.join(root, 'scripts/release.js'));
+     git('add', '-f', '.');
+     git('-c', 'user.name=TRIVIO test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'fixture');
+     const head = git('rev-parse', 'HEAD');
+     const tree = git('rev-parse', 'HEAD^{tree}');
+     fs.writeFileSync(path.join(root, '.env'), 'local-only');
+     fs.writeFileSync(path.join(root, files[0]), 'uncommitted');
+     run();
+     const base = path.join(root, 'tmp/releases/trivio-' + tree.slice(0, 12));
+     const sha256 = createHash('sha256').update(fs.readFileSync(base + '.zip')).digest('hex');
+     assert.deepEqual(JSON.parse(fs.readFileSync(base + '.json', 'utf8')), {
+          backend: head, frontend: head, tree, files: files.length + 1, sha256,
+     });
+     assert.throws(run, /Release already exists/);
+     assert.equal(git('rev-parse', 'HEAD'), head);
+});

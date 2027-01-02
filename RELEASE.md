@@ -6,13 +6,13 @@ The source archive is a local demo release candidate. The API gateway and seven 
 
 ## Reproduce the source package
 
-From the Git repository, use Git 2.47.1 and Node 22.21.0 or compatible versions. With both branches available locally, run the following.
+From the Git repository, use Git 2.47.1 and Node 22.21.0 or compatible versions. From a Git checkout of release/v1.0, run the following.
 
 ```powershell
-node scripts/release.js phase-14 feat/trivio-ui-auth-integration
+node scripts/release.js
 ```
 
-The command previews the combined Git tree without updating any branch. It requires an exact backend match outside frontend/ and an exact UI match inside it. It packages committed files only and refuses to overwrite an existing release. Pass the two full commit IDs from the manifest to reproduce an older release. Keep the ZIP and JSON manifest together. Compare the ZIP digest with the manifest from a trusted source.
+The default packages HEAD from one checkout. No sibling worktrees or source branches are required. The manifest records that same commit for both backend and frontend. For an older two-branch release, supply both commit IDs. In that mode the command checks for an exact backend match outside frontend/ and an exact UI match inside it. It packages committed files only and refuses to overwrite an existing release. Pass the two full commit IDs from the manifest to reproduce an older release. Keep the ZIP and JSON manifest together. Compare the ZIP digest with the manifest from a trusted source.
 
 ```powershell
 Get-FileHash -Algorithm SHA256 <archive-path>
@@ -61,7 +61,7 @@ foreach ($service in 'admin','inventory','booking','payment','user') {
 - With dependencies installed, run `node --test "scripts/*.test.js" "*-service/test/*.test.js"`, `npm --prefix frontend test` and `npm --prefix frontend run test:browser`. The browser command includes the production build.
 - To replay migrations on fresh databases, provide TEST_POSTGRES_URL for the local /postgres maintenance database using a role with database creation rights. Run `node scripts/verify-migrations.js`. The verifier creates random database names and drops only the databases it creates.
 - With the seeded application running, use `node scripts/smoke-local.js` and run `node --test test/local-staff.js` from user-service. The staff test creates temporary accounts and exercises administrative actions. Use a dedicated local environment. Check the gateway rate limit before repeating tests.
-- Stop application Node processes before running `node scripts/test-local-journey.js frontend`. Keep Docker running. This test uses synthetic payment credentials, local signed callbacks, simulated email delivery and the existing local railway inventory. See [Phase 13](PHASE_13.md).
+- Stop application Node processes before running `node scripts/test-local-journey.js`. Keep Docker running. This test uses synthetic payment credentials, local signed callbacks, simulated email delivery and the existing local railway inventory. See [Phase 13](PHASE_13.md).
 - For manual shutdown, match each logs/*.pid.log file to the corresponding Node process and start time before stopping it. Stop only those application processes. Use `docker compose stop` if this project's infrastructure can also stop. Preserve volumes.
 
 ## Production approval and rollback

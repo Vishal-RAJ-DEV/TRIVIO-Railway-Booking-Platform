@@ -47,14 +47,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.21.0'
-      - name: Run paired UI tests, build and Chrome accessibility checks
+      - name: Run integrated UI tests, build and Chrome accessibility checks
         run: |
-          if test -f frontend/test/checkout-browser.mjs; then
-            npm --prefix frontend ci
-            npm --prefix frontend test
-            npm --prefix frontend run test:browser
-          else
-            echo "::notice::Backend-only checkout. Pair with the TRIVIO UI branch for release verification."
-            npm --prefix frontend ci
-            npm --prefix frontend run build
-          fi
+          npm --prefix frontend ci
+          npm --prefix frontend test
+          npm --prefix frontend run test:browser
+
+  package:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.21.0'
+      - name: Verify source packaging from the tested commit
+        run: node scripts/release.js

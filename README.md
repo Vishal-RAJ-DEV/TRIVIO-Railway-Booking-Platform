@@ -185,7 +185,7 @@ docker compose version
 
 ### Installation
 
-Use the [release guide](RELEASE.md) for locked installation, database migrations and local configuration. The paired source package includes the current frontend. When working from the backend branch, use the matching UI worktree.
+Use the [release guide](RELEASE.md) for locked installation, database migrations and local configuration. The release/v1.0 branch and its source package include the frontend and all backend services. See the [integration record](PHASE_15_1.md) for verification details.
 
 ### Running the Application
 

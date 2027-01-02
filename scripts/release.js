@@ -25,16 +25,20 @@ function verifyFiles(paths) {
      }
 }
 
-function packageRelease(backendRef, uiRef) {
+function packageRelease(backendRef = 'HEAD', uiRef) {
      const root = resolve(__dirname, '..');
      const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trimEnd();
      const commit = ref => git('rev-parse', '--verify', '--end-of-options', ref + '^{commit}');
+     if (git('rev-parse', '--show-prefix')) throw new Error('Run from a TRIVIO Git checkout');
      const backend = commit(backendRef);
-     const frontend = commit(uiRef);
-     const tree = git('merge-tree', '--write-tree', backend, frontend);
-     // Reject even a clean merge if it mixes unrelated changes across the branch boundary.
-     git('diff', '--exit-code', '--quiet', backend, tree, '--', '.', ':(exclude)frontend');
-     git('diff', '--exit-code', '--quiet', frontend, tree, '--', 'frontend');
+     const frontend = uiRef ? commit(uiRef) : backend;
+     let tree = git('rev-parse', backend + '^{tree}');
+     if (frontend !== backend) {
+          tree = git('merge-tree', '--write-tree', backend, frontend);
+          // Reject unrelated changes across the branch boundary even when Git can merge them.
+          git('diff', '--exit-code', '--quiet', backend, tree, '--', '.', ':(exclude)frontend');
+          git('diff', '--exit-code', '--quiet', frontend, tree, '--', 'frontend');
+     }
      const files = git('ls-tree', '-rz', '--name-only', tree).split('\0').filter(Boolean);
      verifyFiles(files);
 
@@ -53,6 +57,6 @@ function packageRelease(backendRef, uiRef) {
 }
 
 if (require.main === module) {
-     packageRelease(process.argv[2] || 'phase-14', process.argv[3] || 'feat/trivio-ui-auth-integration');
+     packageRelease(process.argv[2], process.argv[3]);
 }
 module.exports = { verifyFiles };

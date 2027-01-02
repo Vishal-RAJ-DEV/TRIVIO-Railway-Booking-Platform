@@ -14,7 +14,7 @@ test('class choice survives login and reload, combined fare reaches passenger en
           assert.ok(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
      }
      assert.equal(new URL(config.DATABASE_URL).pathname, '/user_service_database');
-     const ui = createRequire(path.resolve(process.env.FRONTEND_PATH || '../tmp/trivio/frontend', 'package.json'));
+     const ui = createRequire(path.resolve(process.env.FRONTEND_PATH || path.resolve(__dirname, '../../frontend'), 'package.json'));
      const { chromium } = ui('playwright-core');
      const prisma = require('../src/config/prisma');
      const { redis } = require('../src/config/redis');
@@ -34,6 +34,8 @@ test('class choice survives login and reload, combined fare reaches passenger en
           id, email, password: await bcrypt.hash(password, 10), emailVerified: true,
           firstName: 'Local', lastName: 'Fixture',
      } });
+     // Use a date inside the seeded window even when the last seed ran a few days ago.
+     const date = departureDates()[5];
      const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
      try {
           const page = await browser.newPage({ viewport: { width: 320, height: 720 } });
@@ -41,7 +43,7 @@ test('class choice survives login and reload, combined fare reaches passenger en
                ? route.continue() : route.abort());
           const button = name => page.getByRole('button', { name });
           const fits = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
-          await page.goto('http://localhost:3000/search?from=NDLS&to=MMCT&date=' + departureDates().at(-1));
+          await page.goto('http://localhost:3000/search?from=NDLS&to=MMCT&date=' + date);
           await button(/AC 2-tier/).click();
           await page.getByLabel('Email address').fill(email);
           await page.getByLabel('Password', { exact: true }).fill(password);
@@ -62,7 +64,7 @@ test('class choice survives login and reload, combined fare reaches passenger en
           const text = await page.locator('main').innerText();
           for (const expected of ['A1-1', 'B2-2', '3,100']) assert.ok(text.includes(expected), expected);
           await fits();
-          await page.goto('http://localhost:3000/search?from=NDLS&to=MMCT&date=' + departureDates().at(-1));
+          await page.goto('http://localhost:3000/search?from=NDLS&to=MMCT&date=' + date);
           await button('Save search').click();
           await page.getByText(/View saved trips/).waitFor();
           const demo = page.getByRole('article').filter({ hasText: '99007' });
